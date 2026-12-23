@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>奶蛙桌宠 · 陪你打字、听歌和追剧的 Mac 桌面伙伴</title>
+  <meta name="description" content="住在 Mac 桌角的奶蛙。你打字，它跟着敲。听歌时它轻轻点头，看视频时它抱臂陪你。试试键区跟打，免费下载 macOS 版。">
+  <meta name="theme-color" content="#ffdf42">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="preload" as="image" href="media/base.webp" fetchpriority="high">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="media/zones.js"></script>
+  <script defer src="player.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body>
+  <svg class="symbols" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="mark" viewBox="0 0 44 40">
+      <path d="M4.9 22.2V20a17.1 17.1 0 0 1 34.2 0v2.2" fill="none" stroke="currentColor" stroke-width="3.7"/>
+      <g fill="currentColor" stroke="none">
+        <rect x=".8" y="17.7" width="8.1" height="14.7" rx="4" transform="rotate(-7 4.85 25.05)"/>
+        <rect x="35.1" y="17.7" width="8.1" height="14.7" rx="4" transform="rotate(7 39.15 25.05)"/>
+        <path fill-rule="evenodd" d="M22 10.2c7.9 0 11 7.7 11.4 16.1.4 7.1-3.2 10.5-11.4 10.5s-11.8-3.4-11.4-10.5C11 17.9 14.1 10.2 22 10.2ZM15.15 22a2.35 2.7 0 1 0 4.7 0 2.35 2.7 0 1 0-4.7 0Zm9 0a2.35 2.7 0 1 0 4.7 0 2.35 2.7 0 1 0-4.7 0Zm-6.3 5.3c1.1 3.7 7.2 3.7 8.3 0-2.52 1.15-5.78 1.15-8.3 0Z"/>
+      </g>
+    </symbol>
+    <symbol id="github" viewBox="0 0 24 24">
+      <path stroke="none" fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.11.79-.25.79-.56v-2.17c-3.23.71-3.91-1.38-3.91-1.38-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.17.09 1.79 1.2 1.79 1.2 1.03 1.78 2.71 1.27 3.37.98.1-.75.4-1.27.74-1.56-2.58-.29-5.3-1.29-5.3-5.75 0-1.27.46-2.31 1.2-3.13-.12-.29-.52-1.48.12-3.08 0 0 .98-.31 3.2 1.2a11.3 11.3 0 0 1 5.81 0c2.21-1.51 3.19-1.2 3.19-1.2.64 1.6.24 2.79.12 3.08.74.82 1.19 1.86 1.19 3.13 0 4.47-2.72 5.45-5.31 5.74.42.36.79 1.07.79 2.16v3.19c0 .31.21.67.81.56A11.6 11.6 0 0 0 12 .7Z"/>
+    </symbol>
+    <symbol id="apple" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M16.45.8c.13 1.38-.46 2.78-1.29 3.72-.83.97-2.17 1.77-3.5 1.66-.17-1.36.49-2.8 1.27-3.68.89-1 2.3-1.72 3.52-1.7ZM21 17.38c-.49 1.27-.91 1.84-1.56 2.82-1.04 1.54-2.17 3.13-3.85 3.16-1.5.04-1.99-.99-3.86-.99-1.84 0-2.43.96-3.83 1.02-1.6.07-2.84-1.71-3.88-3.24C1.03 15.83.79 10.76 2.64 7.98c1.25-1.88 3.24-2.45 4.97-2.45 1.78 0 2.89 1.04 4.33 1.04 1.4 0 2.25-1.04 4.3-1.04 1.55 0 3.19.85 4.38 2.39-3.88 2.14-3.25 7.75.38 9.46Z"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a1.3 1.3 0 0 0 1.3 1.3h13.4A1.3 1.3 0 0 0 20 19v-3"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.2"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6.5 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+  </svg>
+  <div class="field" aria-hidden="true">
+    <div class="blue-field"></div>
+    <div class="ripple wave-a"></div><div class="ripple wave-b"></div>
+  </div>
+  <header class="mast">
+    <div class="mast-inner">
+      <a class="logo" href="#home" aria-label="奶蛙桌宠，返回首页">
+        <svg aria-hidden="true"><use href="#mark"/></svg><span>奶蛙桌宠</span>
+      </a>
+      <nav aria-label="主导航">
+        <a class="nav-try textlink" href="#try">互动体验</a>
+        <button class="textlink install" type="button" aria-haspopup="dialog">安装指南</button>
+        <a class="repo" aria-label="GitHub 仓库" href="https://github.com/FengLi-AI/NaiwaPet" target="_blank" rel="noopener noreferrer">
+          <svg class="ico" aria-hidden="true"><use href="#github"/></svg>GitHub<svg class="ico external" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="panel home" id="home" tabindex="-1" aria-labelledby="headline">
+      <div class="frame">
+        <div class="intro copy">
+          <h1 id="headline"><span>你打字，</span><span>它也打字<span class="stop">。</span></span></h1>
+          <p class="description">住在 Mac 桌角的奶蛙，<br>陪你敲键盘、听歌，也陪你追剧。</p>
+          <div class="action">
+            <a href="https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.5.0/NaiwaPet-0.5.0-macos-arm64.dmg" class="download" aria-label="下载奶蛙桌宠 macOS 版，DMG 安装包">
+              <svg class="ico apple" aria-hidden="true"><use href="#apple"/></svg>下载 macOS 版
+              <svg class="ico arrow" aria-hidden="true"><use href="#download"/></svg>
+            </a>
+            <p class="system">v0.5.0<i></i>Apple 芯片<i></i>macOS 14+</p>
+          </div>
+        </div>
+        <div class="stand-anchor hero-space" aria-hidden="true"></div>
+      </div>
+      <a class="explore" href="#try"><span class="scroll-icon" aria-hidden="true"><svg class="ico"><use href="#down"/></svg></span>向下体验</a>
+    </section>
+    <section class="panel trial" id="try" tabindex="-1" aria-labelledby="try-title">
+      <div class="frame">
+        <div class="stand-anchor demo-space" aria-hidden="true"></div>
+        <div class="demo copy">
+          <h2 id="try-title">来<span class="comma">，</span>敲两下。</h2>
+          <p class="description">在键盘上按 Q 或 P，看奶蛙换手。<br>也可以直接点下面的键帽。</p>
+          <noscript><p>开启 JavaScript 后即可在这里试按键区。</p></noscript>
+          <div class="landing" role="group" aria-label="试按两个不同的键区">
+            <div class="seat"><button type="button" data-key="Q" aria-label="试按 Q，奶蛙用左手" aria-keyshortcuts="Q"><span>Q</span></button></div>
+            <div class="seat"><button type="button" data-key="P" aria-label="试按 P，奶蛙用右手" aria-keyshortcuts="P"><span>P</span></button></div>
+          </div>
+          <a class="again" href="https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.5.0/NaiwaPet-0.5.0-macos-arm64.dmg">下载 macOS 版<svg class="ico" aria-hidden="true"><use href="#download"/></svg></a>
+        </div>
+      </div>
+      <footer>
+        <span>© 2026 NaiwaPet</span>
+        <a class="home-link" href="#home">回到顶部<svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+      </footer>
+    </section>
+    <div id="theatre" aria-hidden="true">
+      <div class="floor-shadow"></div>
+      <div class="machine">
+        <img class="platform" src="media/podium.svg" width="740" height="620" alt="" draggable="false">
+        <img class="platform platform-blue" src="media/podium-blue.svg" width="740" height="620" alt="" draggable="false">
+        <div class="platform-light near"></div>
+        <div class="platform-light far"></div>
+        <div class="pet">
+          <img id="base" src="media/base.webp" width="1280" height="960" alt="" fetchpriority="high" draggable="false">
+          <canvas id="film" width="960" height="720" class="off"></canvas>
+          <canvas id="hands" width="960" height="720" class="off"></canvas>
+        </div>
+      </div>
+    </div>
+  </main>
+  <button class="motion" type="button" aria-label="暂停动效" title="暂停动效" aria-pressed="false">
+    <svg class="ico" aria-hidden="true"><use href="#pause"/></svg>
+  </button>
+  <dialog id="install" aria-labelledby="guide-title">
+    <div class="guide-inner">
+      <button type="button" class="close" aria-label="关闭安装指南"><svg class="ico" aria-hidden="true"><use href="#cross"/></svg></button>
+      <svg class="badge" aria-hidden="true"><use href="#mark"/></svg>
+      <h2 id="guide-title">把奶蛙带回桌面</h2>
+      <p class="require">适用于 Apple 芯片 Mac，需 macOS 14 或更高版本。</p>
+      <ol>
+        <li><strong>安装应用</strong><p>打开 DMG，把「奶蛙桌宠」拖进「应用程序」。升级时请先退出旧版。</p></li>
+        <li><strong>开启键区跟打</strong><p>从「应用程序」启动奶蛙，按引导开启「输入监控」。跳过也能跟随打字节奏。Apple Music 自动化可选。</p></li>
+        <li><strong>找回奶蛙</strong><p>全屏时奶蛙会藏起来。回到普通桌面，点菜单栏的耳机图标，可以改设置或把奶蛙移回右下角。</p></li>
+      </ol>
+      <p class="trust">此版本使用本地临时签名，未经 Apple 公证。若系统无法验证开发者，请先核对<a href="https://github.com/FengLi-AI/NaiwaPet/releases/tag/v0.5.0" target="_blank" rel="noopener noreferrer">发布来源</a>，再参考 <a href="https://support.apple.com/zh-cn/102445" target="_blank" rel="noopener noreferrer">Apple 安全说明</a>。</p>
+      <div class="files">
+        <a href="https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.5.0/NaiwaPet-0.5.0-macos-arm64.dmg" class="download">下载 DMG<svg class="ico arrow" aria-hidden="true"><use href="#download"/></svg></a>
+        <a href="https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.5.0/NaiwaPet-0.5.0-macos-arm64.pkg" class="textlink">下载 PKG</a>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
