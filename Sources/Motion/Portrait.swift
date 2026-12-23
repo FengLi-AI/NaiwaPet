@@ -44,7 +44,6 @@ enum Bearing: Int, CaseIterable {
                     c.ramp(tip,[ink(0xffdc84),ink(0xe8aa49)],[0,1],pt(102,985),pt(110,1002))
                 }
             }
-            Eyes().prepare(c,self)
             blendShoulders(c)
         }
         return drawScene(headFrame) {c in
@@ -204,10 +203,11 @@ extension SourceArt {
             c.within(outline){c.paint(source.portrait)}
             let contact=path { p in
                 p.m(707,333);p.l(1027,338);p.l(1171,424);p.l(1150,539)
-                p.l(772,553);p.z()
+                // Once the far ear lifts, only the jaw still touches the
+                // chest. Ease the contact shadow in below its contour.
+                p.l(785,553);p.l(768,419);p.l(758,395);p.z()
             }
-            c.within(contact){c.cel(falloff,feather:31){c.paint(source.portrait)}}
-            Eyes().prepare(c,.desk)
+            c.cel(contact,feather:9){c.cel(falloff,feather:31){c.paint(source.portrait)}}
         }
     }
 }

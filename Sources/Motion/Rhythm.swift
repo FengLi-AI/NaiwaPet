@@ -80,6 +80,7 @@ struct Pilot {
     var previewTyping=false
     var readyForInput:Bool {angle>=72 && targetAngle>=72}
     private var concentration:CGFloat=0
+    private var focusedMouth=false
     var gazeTarget=CGPoint.zero
     var gaze=CGPoint.zero
     var padAim=CGPoint.zero
@@ -218,15 +219,17 @@ struct Pilot {
                          nod:gaze.x*0.011+0.0048*breath-0.012*force-0.057*drowse)
         // Concentrate for a phrase rather than twitching an eyelid on each key.
         if angle<72 || director.current != nil || director.previewing || director.inBed || director.dragged {
-            concentration=0
+            concentration=0;focusedMouth=false
         } else {
             let active=t-lastHit<0.26
-            concentration=mix(concentration,active ? 1:0,1-exp(-dt*(active ? 8:5.8)))
+            concentration=mix(concentration,active ? 1:0,1-exp(-dt*(active ? 5:3.6)))
             if concentration<0.003 {concentration=0}
             if concentration>0.997 {concentration=1}
-            f.features.heavy=0.19*concentration
-            f.features.purse=0.16*concentration
-            f.features.smile = -0.12*concentration
+            // One isolated key should not swap the mouth twice. Enter on
+            // a phrase and hold through the short gaps between words.
+            focusedMouth=concentration>(focusedMouth ? 0.34:0.84)
+            f.features.heavy=0.19*ease((concentration-0.36)/0.64)
+            if focusedMouth {f.features.drawing = .lips(.blank)}
             f.nod-=0.011*concentration
         }
         return f
@@ -300,7 +303,10 @@ struct Pilot {
             index=0;clock=now+0.10;showcaseSpace=false
             nearStrike=Strike(.near);farStrike=Strike(.far)
             clearPointer();padLevel=0;recent=nil;lastHit = -100
+            concentration=0;focusedMouth=false
             director.cancelPreview(now)
+            director.endTyping()
+            director.current=nil
         }
         previewTyping=typing
         if let action=action {show(action,now)}

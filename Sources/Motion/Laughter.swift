@@ -108,7 +108,6 @@ struct LaughArt {
             let crop=sheet.cropping(to:cel.source)!
             return drawScene(cel.source){c in
                 c.paint(crop,cel.source)
-                Eyes.laugh(c,cel)
             }
         }
         deck=drawScene(stage){c in c.within(floorEdge){c.paint(base,stage)}}

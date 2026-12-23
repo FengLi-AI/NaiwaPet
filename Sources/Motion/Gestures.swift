@@ -332,7 +332,7 @@ extension Theatre {
                 }
             }
             hold(h.below)
-            c.paint(throat,neckFrame)
+            c.paint(neckline(state),neckFrame)
             let face=state.face
             c.scoped {
                 c.translateBy(x:face.x,y:face.y)

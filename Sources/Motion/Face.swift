@@ -1,287 +1,249 @@
 import CoreGraphics
 import Foundation
 
-struct Features:Equatable {
-    var heavy:CGFloat=0, stern:CGFloat=0, startled:CGFloat=0
-    var blush:CGFloat=0, gap:CGFloat=0, smile:CGFloat=0
-    var purse:CGFloat=0, crooked:CGFloat=0, squint:CGFloat=0
-    var grit:CGFloat=0, lidBias:CGFloat=0
+private let darkNear = path{p in
+    p.m(879.4,367.5);p.c(879,357.6,886.5,350.8,898.3,350.9)
+    p.c(911.6,351,921.8,360.4,921.2,371.8)
+    p.c(920.8,382.6,912.3,390.7,901.6,389.4)
+    p.c(889.2,388,879.9,380,879.4,367.5);p.z()
+}
+private let darkFar = path{p in
+    p.m(740.2,326.3);p.c(740.3,319.7,744,315.2,748.7,317.6)
+    p.c(757.8,321.8,764.2,338,763.1,347.5);p.c(762.5,355.7,756.4,356.7,750.5,351.3)
+    p.c(743.5,345,740,335,740.2,326.3);p.z()
+}
+private let nearEye = path{p in
+    p.m(868,355.6);p.c(867.4,330.5,889,321.6,902.9,322.7)
+    p.c(926,323,947,339,947.2,358.5);p.c(948,380.6,929.6,394.7,908,393.7)
+    p.c(889,393,869,380,868,355.6);p.z()
+}
+private let farEye = path{p in
+    p.m(738.5,319);p.c(739,290,748,285.4,756.5,293.6)
+    p.c(775,311,782,360.1,765.8,360.5);p.c(755,360.1,739,344,738.5,319);p.z()
+}
+private let nearLids=CGPath(ellipseIn:CGRect(x:850,y:301,width:115,height:114),transform:nil)
+private let farLids=CGPath(ellipseIn:CGRect(x:722,y:274,width:68,height:104),transform:nil)
+
+// The upper lid is a piece of the sleepy painting, with the opening cut
+// along the original contact line. The pupil stays on the globe as it moves.
+private struct UpperLid {
+    let far:Bool
+    let image:CGImage
+    let line,socket:CGPath
+    let rect:CGRect
+    init(_ sheet:PaintedFace,far:Bool) {
+        self.far=far
+        let box=far ? CGRect(x:719,y:258,width:79,height:77):CGRect(x:837,y:284,width:143,height:95)
+        let edge=path {p in
+            if far {
+                p.m(729,303);p.q(731,312,737,317.4)
+                p.c(749,322,761,323,776,325.2)
+                p.l(790,328);p.l(790,252);p.l(729,252)
+            } else {
+                p.m(838,336);p.c(877,353,905,359.8,952,360.3)
+                p.l(972,359);p.l(972,280);p.l(838,280)
+            }
+            p.z()
+        }
+        rect=box;line=edge
+        let eye=far ? farEye:nearEye
+        let border=eye.copy(strokingWithWidth:5,lineCap:.round,lineJoin:.round,miterLimit:1)
+        socket=eye.union(border,using:.winding)
+        image=drawScene(box){c in
+            c.within(edge){sheet.apply(c)}
+            if far {
+                c.overlap(from:pt(775,316),to:pt(788,316))
+            } else {
+                c.overlap(from:pt(862,335),to:pt(841,335))
+                c.overlap(from:pt(952,344),to:pt(969,344))
+            }
+            c.overlap(from:pt(883,box.minY+24),to:pt(883,box.minY))
+        }
+    }
+    func lower(_ c:CGContext,_ amount:CGFloat) {
+        guard amount>0.002 else{return}
+        let y=(far ? 67:72)*clamp(amount)-(far ? 37:39)
+        c.scoped {
+            let weight=ease((amount-0.04)/0.17)
+            c.setAlpha(weight)
+            c.within(socket) {
+                c.translateBy(x:0,y:y)
+                c.setShadow(offset:CGSize(width:0,height:-1.6),blur:5,color:ink(0x44220a,0.78))
+                c.fillShape(line,ink(far ? 0xffeb8d:0xffdc54))
+                c.setShadow(offset:.zero,blur:0,color:nil)
+                c.paint(image,rect)
+            }
+            // A sliver of lid starts on the globe. Its soft outer fold
+            // only becomes visible as the opening narrows.
+            if amount>0.19 {
+                c.setAlpha(ease((amount-0.19)/0.28))
+                c.translateBy(x:0,y:y)
+                c.paint(image,rect)
+            }
+        }
+    }
 }
 
-// The head owns the unbroken skin below the eyes. The animated aperture
-// and its rim share the same quadratic, including at a partial blink.
-private struct Eye {
-    let center:CGPoint, rx:CGFloat, ry:CGFloat, roll:CGFloat
-    let far:Bool
-    let light,shade:Int
-    init(_ x:CGFloat,_ y:CGFloat,_ rx:CGFloat,_ ry:CGFloat,_ roll:CGFloat=0,
-         far:Bool=false,light:Int=0xffdb70,shade:Int=0xfcc549) {
-        center=pt(x,y);self.rx=rx;self.ry=ry;self.roll=roll
-        self.far=far;self.light=light;self.shade=shade
-    }
-    private func place(_ c:CGContext,_ scale:CGFloat=1) {
-        c.translateBy(x:center.x,y:center.y)
-        c.rotate(by:roll)
-        c.scaleBy(x:rx*scale/40,y:ry*scale/40)
-    }
-    func prepare(_ c:CGContext) {
-        c.scoped {
-            place(c)
-            c.setBlendMode(.sourceAtop)
-            let spot=CGPath(ellipseIn:CGRect(x:-55,y:-55,width:110,height:110),transform:nil)
-            c.cel(spot,feather:11) {
-                c.ramp(spot,[ink(light),ink(shade)],[0,1],pt(-18,-42),pt(18,49))
-                c.haze(CGRect(x:-45,y:-46,width:84,height:76),0xffec97,0.37)
-            }
-        }
-    }
-    private static let socket=path {p in
-        p.m(-40,-1);p.c(-40,-24,-24,-40,-2,-40)
-        p.c(22,-40,40,-22,40,0);p.c(40,23,22,40,0,40)
-        p.c(-24,40,-40,22,-40,-1);p.z()
-    }
-    // A warm reflected edge and a small cool highlight sit in the same
-    // studio light as the original shells, even when the pupil is moving.
-    private static let iris=CGGradient(colorsSpace:space,colors:[
-        ink(0xc6db86),ink(0xb1ce6d),ink(0x93b14b),ink(0x82983b),ink(0x586b25)
-    ] as CFArray,locations:[0,0.40,0.77,0.93,1])!
-    private func pupil(_ c:CGContext,_ f:Expression,_ heavy:CGFloat) {
-        let origin:CGPoint
-        switch f.bearing {
-        case .desk:origin=far ? pt(-16.8,8.3):pt(-4.6,14.1)
-        case .threeQuarter:origin=far ? pt(-7,6):pt(-14.5,7)
-        case .profile:origin=pt(-16.8,4.5)
-        case .toward:origin=far ? pt(-12,8.9):pt(-4.2,10)
-        case .half:origin=far ? pt(-7,6.4):pt(-2,6.3)
-        case .front:origin=far ? pt(1.4,1):pt(-1.4,1)
-        }
-        let focus=pt(clamp(f.look.x,-1,1),clamp(f.look.y,-1,1))
-        let gaze=focus.rotated(-roll,around:.zero)
-        let px=clamp(origin.x+(gaze.x>0 ? 19:15)*gaze.x,-18.9,18.9)
-        let py=clamp(origin.y+(gaze.y<0 ? 21:11)*gaze.y,-18,17)
-        let depth=mix(py,9+5*gaze.y,0.8*heavy)
-        let k=19.4/max(19.4,hypot(px,depth))
-        let x=px*k,y=depth*k
-        let size=21.1-5.1*f.features.startled+0.6*heavy
-        let pupil=CGPath(ellipseIn:CGRect(x:x-size,y:y-size,width:2*size,height:2*size),transform:nil)
-        c.scoped {
-            c.setShadow(offset:CGSize(width:0,height:-0.5),blur:1.5,color:ink(0x484016,0.48))
-            c.ramp(pupil,[ink(0x252621),ink(0x101311),ink(0x121311),ink(0x392f1e)],[0,0.38,0.73,1],
-                   pt(x-5,y-size),pt(x+7,y+size))
-        }
-        c.within(pupil) {
-            c.haze(CGRect(x:x-21,y:y-22,width:26,height:22),0xd6e6ed,0.15,-35)
-            c.haze(CGRect(x:x-10,y:y+9,width:37,height:16),0xffbc47,0.09,-28)
-        }
-    }
-    func paint(_ c:CGContext,_ f:Expression) {
-        let m=f.features
-        let side:CGFloat=far ? 1:-1
-        let shut=clamp(f.shut),laugh=clamp(m.squint)
-        let heavy=clamp(m.heavy+side*m.lidBias)
-        let pressure=clamp(m.stern,-1,1)
-        let active=max(shut,heavy)
-        c.scoped {
-            place(c,1+0.065*m.startled)
-            // Two lids meet at rounded corners, not at a pair of vertical
-            // cuts through the eyeball. The lower lid rises as the eye narrows.
-            let width=mix(67-29*ease(heavy/0.76),34,shut)
-            let corner=mix(6+heavy*3,5+8*laugh,shut)
-            let closed=corner+12-29*laugh
-            let up=mix(-46+(44+5*pressure)*heavy,closed,shut)
-            let low=mix(48-31*heavy,closed,shut)
-            let tilt=(side*pressure*19-roll*rx*0.89)*heavy*(1-shut)
-            let pen=0.75+2.3*shut+1.8*laugh*shut+0.95*heavy*(1-shut)
-            func arch(_ top:CGFloat,_ bottom:CGFloat)->CGPath {
-                // Choose the Bézier controls by the required centre heights.
-                let a=(top*4-corner)/3,b=(bottom*4-corner)/3
-                let handle=width*(0.62+0.12*(1-active))
-                return path{p in
-                    p.m(-width,corner-tilt)
-                    p.c(-handle,a-tilt*0.65,handle,a+tilt*0.65,width,corner+tilt)
-                    p.c(handle,b+tilt*0.65,-handle,b-tilt*0.65,-width,corner-tilt)
-                    p.z()
-                }
-            }
-            c.haze(CGRect(x:-53,y:-52,width:106,height:105),0x9c560a,0.27*(1-active))
-            if shut<0.987 {
-                c.within(Self.socket) {
-                    c.within(arch(up,low)) {
-                        c.drawRadialGradient(Self.iris,startCenter:pt(-10,-11),startRadius:0,
-                                             endCenter:pt(0,1),endRadius:42,options:[.drawsAfterEndLocation])
-                        c.haze(CGRect(x:-39,y:-44,width:46,height:53),0xfff5b0,far ? 0.27:0.11)
-                        pupil(c,f,heavy)
-                        c.haze(CGRect(x:-65,y:up-16,width:130,height:36),0x432707,0.44*active,tilt)
-                    }
-                }
-            }
-            guard active>0.002 else{return}
-            c.haze(CGRect(x:-39,y:up-4,width:78,height:24),0xb9610b,0.23*shut)
-            c.haze(CGRect(x:-34,y:up-23,width:62,height:20),0xffef90,0.33*active)
-            c.within(Self.socket) {
-                c.setShadow(offset:CGSize(width:0,height:-1.2),blur:2.4,color:ink(0x814408,0.47*active))
-                c.fillShape(arch(up-pen,up+pen),ink(0x73370c,clamp(active*1.75)))
-            }
-        }
-    }
+// Only one drawing can be active. A cheek pose owns both eyes and the
+// mouth. A lip alone can follow a glance or lag it by a few frames.
+enum FaceDrawing:Equatable {
+    case original
+    case lips(FaceCel)
+    case pose(FaceCel)
+}
+struct Features:Equatable {
+    var heavy:CGFloat=0, stern:CGFloat=0, startled:CGFloat=0
+    var lidBias:CGFloat=0
+    var drawing=FaceDrawing.original
 }
 
 struct Eyes {
-    private func visible(_ turn:Bearing)->[Eye] {
-        switch turn {
-        case .desk:return [Eye(756.7,325.7,16.6,37.0,-0.31,far:true,light:0xffeb95,shade:0xffd763),Eye(907.5,358.2,40.7,35.9,0.27,light:0xffdc57,shade:0xffc539)]
-        case .threeQuarter:return [Eye(120.1,286.5,6.35,27.4,0.061,far:true,light:0xffe6a4,shade:0xffda7f),Eye(190.1,316.4,32.6,37.8,-0.1)]
-        case .profile:return [Eye(137.3,904.5,24.4,39.8,0.09)]
-        case .toward:return [Eye(154.3,921.7,22.3,35.3,-0.12,far:true),Eye(294.3,937.2,39.2,36.5,0.1)]
-        case .half:return [Eye(174.1,300.3,34.7,39,far:true),Eye(332.3,304.6,41.2,39.6)]
-        case .front:return [Eye(840.9,928.5,38.8,38.6,far:true),Eye(1011.8,928.5,38.5,38.6)]
+    private let library:FaceLibrary
+    private let front,back:UpperLid
+    private let open,shut,turnedLid,green:CGImage
+    init(_ master:CGImage,asset:(String)throws->CGImage)throws {
+        let pieces=try FaceLibrary(asset)
+        library=pieces
+        front=UpperLid(pieces[.aside],far:false)
+        back=UpperLid(pieces[.aside],far:true)
+        let photo=spriteCrop(master,faceFrame)
+        let sleeping=spriteCrop(try asset("Blink"),faceFrame)
+        open=photo
+        shut=drawScene(faceFrame){c in
+            for p in [nearLids,farLids] {c.cel(p,feather:9){c.paint(sleeping,faceFrame)}}
         }
-    }
-    func prepare(_ c:CGContext,_ turn:Bearing) {
-        c.scoped {
-            c.concatenate(turn.toStage)
-            if turn == .threeQuarter {
-                // The far eye is seen almost edge-on. Give it one continuous
-                // cheek with the rest of the face in front of the silver pad.
-                let cheek=path {p in
-                    p.m(139,228);p.c(105,263,109,301,116,352)
-                    p.l(146,348);p.z()
-                }
-                c.scoped {
-                    c.beginTransparencyLayer(auxiliaryInfo:nil)
-                    c.cel(cheek,feather:2.6){
-                        c.ramp(cheek,[ink(0xffedad),ink(0xffdd85)],[0,1],pt(113,250),pt(133,316))
-                    }
-                    c.overlap(from:pt(122,286),to:pt(138,286))
-                    c.endTransparencyLayer()
+        turnedLid=drawScene(faceFrame){c in
+            let edge=CGPath(ellipseIn:CGRect(x:854,y:310,width:107,height:99),transform:nil)
+            c.cel(edge,feather:10){pieces[.fond].apply(c)}
+        }
+        green=drawScene(faceFrame){c in
+            c.paint(photo,faceFrame)
+            c.within(nearEye) {
+                let hole=CGPath(ellipseIn:CGRect(x:872.5,y:343.6,width:55.5,height:53),transform:nil)
+                c.cel(hole,feather:5.5) {
+                    c.ramp(hole,[ink(0xbec556),ink(0xa8ac3c),ink(0x8a8324),ink(0x756011)],[0,0.43,0.84,1],pt(893,345),pt(897,394))
+                    c.haze(CGRect(x:873,y:327,width:56,height:49),0xe8e577,0.27)
                 }
             }
-            for eye in visible(turn) {eye.prepare(c)}
-            Lip.at(turn).prepare(c)
+            c.within(farEye) {
+                let hole=path{p in p.m(736,306);p.l(756,306);p.l(774,357);p.l(747,365);p.z()}
+                c.cel(hole,feather:4) {
+                    c.ramp(hole,[ink(0xd4d990),ink(0xb2b950),ink(0x9e9c36),ink(0x857722)],[0,0.48,0.75,1],pt(745,311),pt(756,360))
+                }
+            }
         }
     }
-    static func laugh(_ c:CGContext,_ cel:LaughCel) {
-        var f=Expression()
-        let pair:[Eye]
-        switch cel {
-        case .hold:
-            pair=[Eye(220,204,16,28,0.10,far:true),Eye(323,219,31,30,0.10)]
-            f.look=pt(-0.35,-0.17);f.features.startled=0.46
-        case .recover:
-            pair=[Eye(775,916,16,27,-0.49,far:true),Eye(876,913,32,28,0.12)]
-            f.look=pt(0.52,0.79)
-        default:return
+    private func gaze(_ c:CGContext,_ look:CGPoint,_ detail:Features) {
+        if abs(look.x)+abs(look.y)>0.001 || detail.startled>0.01 {
+            for (back,eye,pupil) in [(false,nearEye,darkNear),(true,farEye,darkFar)] {
+                let x=look.x * (back ? (look.x<0 ? 1.9:8.6) : (look.x<0 ? 10:18))
+                let y=look.y * (back ? (look.y<0 ? 13.2:2.0) : (look.y<0 ? 21:2.4))*(1-detail.heavy*0.68)
+                c.within(eye){
+                    c.paint(green,faceFrame)
+                    c.translateBy(x:x+(back ? y*0.16:0),y:y)
+                    if detail.startled>0 {
+                        let at=back ? pt(751,335):pt(900,370),s=1-detail.startled*0.13
+                        c.translateBy(x:at.x,y:at.y);c.scaleBy(x:s,y:s)
+                        c.translateBy(x:-at.x,y:-at.y)
+                    }
+                    c.within(pupil) {c.paint(open,faceFrame)}
+                }
+            }
         }
-        for eye in pair {eye.prepare(c);eye.paint(c,f)}
     }
-    func paint(_ c:CGContext,_ f:Expression) {
+    private func blinkAt(_ c:CGContext,_ v:CGFloat,turned:Bool=false) {
+        guard v>0.002 else{return}
+        let lids=turned ? turnedLid:shut
+        if v>0.93 {c.paint(lids,faceFrame);return}
+        // The crest of the upper lid rolls over the globe. Its final curve
+        // coincides with the painted crease in Blink. Both halves reveal
+        // that single drawing, so there is never a second crease at release.
+        for far in [false,true] where !far || !turned {
+            let x:CGFloat=far ? 756:907
+            let r:CGFloat=far ? 34:56
+            let y:CGFloat=far ? 348:382
+            let travel:CGFloat=far ? 66:70
+            let upper=y-travel*(1-v),lower=y+23*(1-v)
+            let depth:CGFloat=far ? 20:31
+            let bend=mix(depth+6,-depth,ease((v-0.05)/0.81))
+            let arch=depth+(far ? 27:36)*(1-v)
+            let top=path{p in
+                p.m(x-r,upper+bend);p.q(x,upper-bend,x+r,upper+bend)
+                p.l(x+r,upper-122);p.l(x-r,upper-122);p.z()
+            }
+            let bottom=path{p in
+                p.m(x-r,lower-arch);p.q(x,lower+arch,x+r,lower-arch)
+                p.l(x+r,lower+110);p.l(x-r,lower+110);p.z()
+            }
+            c.within(far ? farLids:nearLids){
+                c.within(far ? farEye:nearEye) {
+                    c.setShadow(offset:CGSize(width:0,height:-2.0),blur:5.6,color:ink(0x482304,0.90))
+                    c.fillShape(top,ink(0x9a5e17))
+                }
+                c.within(top){c.paint(lids,faceFrame)}
+                // Only the part of the lower lid covering the globe can
+                // meet the upper crease. Keep its ends inside the socket.
+                c.within(bottom){
+                    c.within(far ? back.socket:front.socket) {
+                        c.setAlpha(ease(v/0.28))
+                        c.paint(lids,faceFrame)
+                    }
+                }
+            }
+        }
+    }
+    // On a turn the plate itself provides the pupils and foreshortened
+    // mouth. Only the lids travel, using eye landmarks local to that view.
+    private func turned(_ c:CGContext,_ f:Expression) {
+        guard f.shut>0.002 || f.features.heavy>0.002 else{return}
         c.scoped {
             c.concatenate(f.bearing.toStage)
-            for eye in visible(f.bearing) {
-                if f.features.blush>0.003 {
-                    let w=2.9*eye.rx
-                    c.haze(CGRect(x:eye.center.x-w/2+8,y:eye.center.y+eye.ry-9,
-                                  width:w,height:56),0xf47830,0.64*f.features.blush,9)
-                }
-                eye.paint(c,f)
-            }
-            Lip.at(f.bearing).paint(c,f.features)
-        }
-    }
-}
-
-// Each mouth is registered at the painted lip tip. In profile the hinge
-// stays at that edge; only the near corner and the chin can move outwards.
-private struct Lip {
-    let origin:CGPoint,angle:CGFloat,half:CGFloat
-    let top,under:Int
-    let side:Bool,restCurve:CGFloat
-    init(_ x:CGFloat,_ y:CGFloat,_ a:CGFloat,_ w:CGFloat,_ upper:Int,_ lower:Int,side:Bool=false,curve:CGFloat=0.028) {
-        origin=pt(x,y);angle=a;half=w;top=upper;under=lower;self.side=side;restCurve=curve
-    }
-    static func at(_ view:Bearing)->Lip {
-        switch view {
-        case .desk:return Lip(817,425.8,0.216,43,0xffdf4e,0xefa932,curve:0.19)
-        case .threeQuarter:return Lip(141,380,0.24,22,0xffd465,0xe5a644,side:true)
-        case .profile:return Lip(117.5,991,0.115,14.2,0xffd579,0xeab55e,side:true)
-        case .toward:return Lip(214,1007.8,0.13,38,0xffda68,0xe9b049)
-        case .half:return Lip(243,386.5,0.04,42,0xffdb6a,0xecb34c)
-        case .front:return Lip(925.5,1011,0,49,0xfdd665,0xf0bc42)
-        }
-    }
-    private func place(_ c:CGContext) {
-        c.translateBy(x:origin.x,y:origin.y);c.rotate(by:angle)
-    }
-    func prepare(_ c:CGContext) {
-        c.scoped {
-            place(c)
-            c.setBlendMode(.sourceAtop)
-            let width=half+(side ? 13:22)
-            let field=CGPath(roundedRect:CGRect(x:-width,y:-22,width:width*2,height:48),
-                             cornerWidth:24,cornerHeight:24,transform:nil)
-            c.cel(field,feather:side ? 8:14) {
-                c.ramp(field,[ink(top),ink(under)],[0,1],pt(0,-13),pt(4,24))
-                c.haze(CGRect(x:-half*1.22,y:-15,width:half*0.88,height:25),0xffef99,0.32)
-            }
-        }
-    }
-    func paint(_ c:CGContext,_ m:Features) {
-        c.scoped {
-            place(c)
-            let p=clamp(m.purse),g=clamp(m.grit),a=clamp(m.gap)
-            let smile=clamp(m.smile,-1,1),sneer=clamp(m.crooked)
-            let sx=half/43
-            // A short idle line, a single lifted corner for the sidelong look
-            // and a pinned far corner when a profile opens its mouth.
-            let w=half*(0.88+0.20*max(smile,0)-0.07*max(-smile,0)+0.11*g-0.575*p)
-            let weight=clamp(1.35*p+0.79*g)
-            let centre=side ? w-half+1:3.8*sneer+1.2*p
-            let arch=(smile+restCurve*(1-abs(smile)))*(1-p)*(1-0.32*g)
-            let h=4.1+2.4*max(smile,0)+30*a+11*g
-            let pivot=mix(1.1,0.3,weight)
-            let leftY=pivot-12*arch*sx-1.4*sx+1.8*sneer
-            let rightY=pivot-14*arch*sx+1.2*sx-10*sneer*sx
-            c.translateBy(x:centre,y:0.8-2*smile+1.8*p+g)
-            c.rotate(by:-0.08*sneer)
-            let left=mix(leftY,h*0.02,weight)
-            let right=mix(rightY,h*0.04-3*g,weight)
-            let handle=w*(0.49+0.68*weight)
-            let upper=mix(-1-h*0.24,-h*0.74,weight)
-            let lower=mix(h*0.90,h*0.83,weight)
-            let opening=path {r in
-                r.m(-w,left)
-                r.c(-handle,upper,handle,upper-0.8*g,w,right)
-                r.c(handle,lower,-handle,lower+g,-w,left)
-                r.z()
-            }
-            c.haze(CGRect(x:-w*1.1,y:-4,width:w*2.15,height:19+0.77*h),0xb55d08,0.41)
-            c.haze(CGRect(x:-w*0.99,y:0.53*h,width:1.92*w,height:14+5*a),0xffeb86,0.61)
-            c.haze(CGRect(x:-w*1.1,y:left-12,width:w*0.85,height:13),0xfff2af,0.46*(1-g))
-            c.scoped {
-                c.setShadow(offset:CGSize(width:0,height:-0.65),blur:1.2,color:ink(0x8a3d03,0.56))
-                c.ramp(opening,[ink(0x351706),ink(0x50190b),ink(0x973710)],[0,0.51,1],pt(0,upper),pt(0,lower))
-            }
-            if g>0.003 {
-                c.within(opening) {
-                    c.setAlpha(g)
-                    let teeth=path {r in
-                        r.m(-w*0.91,-1);r.q(-w*0.78,-h*0.54,0,-h*0.47)
-                        r.q(w*0.85,-h*0.56,w*0.91,-1)
-                        r.q(w*0.8,h*0.48,0,h*0.39);r.q(-w*0.85,h*0.38,-w*0.91,-1)
-                        r.z()
+            func lid(_ x:CGFloat,_ y:CGFloat,_ rx:CGFloat,_ ry:CGFloat,_ roll:CGFloat,_ far:Bool=false) {
+                c.scoped {
+                    c.translateBy(x:x,y:y)
+                    // Keep the moving lid within the orbital volume in
+                    // profile, especially along the edge-on far retina.
+                    if f.bearing == .profile || f.bearing == .threeQuarter && far {
+                        let rim=CGRect(x:-rx-3,y:-ry-4,width:2*rx+6,height:2*ry+8)
+                        c.addEllipse(in:rim);c.clip()
+                    } else if f.bearing == .toward && far {
+                        c.clip(to:CGRect(x:-rx-5,y:-ry*1.6,width:rx*2.6,height:ry*3.2))
                     }
-                    c.ramp(teeth,[ink(0xe1b487),ink(0xfff8e7),ink(0xf8d5a9)],[0,0.46,1],pt(0,-h*0.45),pt(0,h*0.39))
-                    let bite=path {r in r.m(-w,0.5);r.q(0,-1,w,-1);r.q(0,1.7,-w,0.5);r.z()}
-                    c.fillShape(bite,ink(0xad6434,0.78))
-                }
-            } else if a>0.12 {
-                c.within(opening){
-                    c.setAlpha(ease((a-0.12)/0.23)*(1-p*0.52))
-                    let tongue=CGPath(ellipseIn:CGRect(x:-w*0.72,y:0.22*h,width:w*1.75,height:h),transform:nil)
-                    c.ramp(tongue,[ink(0xf98c6e),ink(0xb44326)],[0,1],pt(0,h*0.17),pt(0,h))
+                    c.rotate(by:roll-0.18)
+                    c.scaleBy(x:rx/39.4,y:ry/35.4)
+                    c.translateBy(x:-907.5,y:-358.2)
+                    let weight=f.features.heavy+(far ? 1:-1)*f.features.lidBias
+                    front.lower(c,weight*(1-f.shut))
+                    if f.shut>0.002 {
+                        blinkAt(c,f.shut,turned:true)
+                    }
                 }
             }
+            switch f.bearing {
+            case .threeQuarter:lid(117,286,7,31,0.05,true);lid(190,316,33,38,0.01)
+            case .profile:lid(138,905,26,40,0.06)
+            case .toward:lid(154,922,23,36,-0.10,true);lid(294,937,40,37,0.15)
+            case .half:lid(174,300,35,40,0.03,true);lid(332,305,42,40,0.04)
+            case .front:lid(841,929,39,39,0,true);lid(1012,929,39,39,0)
+            case .desk:break
+            }
         }
+    }
+
+    func paint(_ c:CGContext,_ f:Expression) {
+        guard f.bearing == .desk else {turned(c,f);return}
+        let m=f.features
+        switch m.drawing {
+        case .pose(let key):library[key].apply(c);return
+        case .lips(let key):library[key].mouth(c)
+        case .original:break
+        }
+        if f.shut<0.985 {
+            gaze(c,f.look,m)
+            front.lower(c,(m.heavy-m.lidBias)*(1-f.shut))
+            back.lower(c,(m.heavy+m.lidBias)*(1-f.shut))
+        }
+        blinkAt(c,clamp(f.shut))
     }
 }
 

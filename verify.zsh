@@ -9,7 +9,7 @@ elif [[ $# != 1 || "$1" != --built ]]; then
     exit 2
 fi
 check_bundle "$product"
-for check in Checks FoldCheck BehaviorChecks ExpressionChecks MediaProof SignalChecks LampProof; do
+for check in Checks FoldCheck BehaviorChecks ExpressionChecks PaintedFaceChecks MediaProof SignalChecks LampProof; do
     extras=()
     case "$check" in
         MediaProof) extras=(-framework Carbon -framework CoreAudio "${bridge[@]}" .build/Playback.o Sources/Platform/MediaMonitor.swift) ;;

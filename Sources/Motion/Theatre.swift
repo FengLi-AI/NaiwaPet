@@ -6,7 +6,7 @@ let farRegion=CGRect(x:378,y:363,width:416,height:480)
 let occluding=emptyBody.union(floorEdge,using:.winding)
 let assembled=CGRect(x:26,y:43,width:1312,height:960)
 struct Theatre {
-    let base,throat,lid,metal,lamp,sleep,nearRoot,farRoot:CGImage
+    let base,throat,tuckedThroat,lid,metal,lamp,sleep,nearRoot,farRoot:CGImage
     let laughter:LaughArt
     let heads:[CGImage]
     var head:CGImage {heads[Bearing.desk.rawValue]}
@@ -17,12 +17,17 @@ struct Theatre {
     init(_ input:SourceArt) {
         heads=Bearing.allCases.map{$0.portrait(input)}
         earPiece=input.earPiece(heads[Bearing.desk.rawValue]);cheek=input.cheekUnderCup()
-        paws=Paws(input);eyes=Eyes();gestures=GestureBank(input)
-        throat=input.neckBridge();lamp=input.logoHalo();base=input.basePlate();lid=input.cover();metal=input.closedCover()
+        paws=Paws(input);eyes=input.eyes;gestures=GestureBank(input)
+        throat=input.neckBridge(tucked:false);tuckedThroat=input.neckBridge(tucked:true)
+        lamp=input.logoHalo();base=input.basePlate();lid=input.cover();metal=input.closedCover()
         sleep=input.tucked()
         laughter=LaughArt(input.laughter,beats:input.laughBeats,arc:input.laughArc,base:base)
         nearRoot=input.leftShoulder()
         farRoot=input.rightShoulder()
+    }
+    func neckline(_ state:ActionState)->CGImage {
+        let raised=state.acting.pose.raisesFar && state.acting.peak>=0.5
+        return raised || state.fold.resting>0 ? tuckedThroat:throat
     }
     func cast(_ c:CGContext,_ r:Reach,glow:Bool) {
         let d=clamp(r.height/30)

@@ -4,7 +4,7 @@ import CoreGraphics
 let neckFrame=CGRect(x:684,y:345,width:544,height:236)
 let headFrame=CGRect(x:630,y:28,width:612,height:532)
 let lidFrame=CGRect(x:90,y:331,width:480,height:608)
-let faceFrame=CGRect(x:660,y:236,width:430,height:250)
+let faceFrame=CGRect(x:650,y:224,width:450,height:308)
 let deckFrame=CGRect(x:218,y:555,width:736,height:416)
 let topPanel=path { p in
     p.m(117,370)
@@ -30,6 +30,7 @@ let emptyBody = path { p in
 let tuckFrame=CGRect(x:370,y:363,width:944,height:608)
 struct SourceArt {
     let source:Drawing
+    let eyes:Eyes
     let shoulders,arc,laughter,laughBeats,laughArc:CGImage
     let clear:CGImage
     let free:CGImage
@@ -47,6 +48,7 @@ struct SourceArt {
             guard image.width == 1254, image.height == 1254 else {throw CocoaError(.fileReadCorruptFile)}
             return image
         }
+        eyes=try Eyes(source.paper,asset:asset)
         shoulders=try sheet("TurnShoulders");arc=try sheet("TurnArc")
         laughter=try sheet("BellyLaugh");laughBeats=try sheet("LaughBeats")
         laughArc=try sheet("LaughArc")
@@ -105,10 +107,17 @@ struct SourceArt {
 
     // Clean skin behind the chin and pads. Keep the occlusion shadows on
     // the moving portrait, not on the chest. A soft edge meets each arm.
-    func neckBridge()->CGImage {
+    func neckBridge(tucked:Bool)->CGImage {
         drawScene(neckFrame){ c in
             let skin=path {p in
-                p.m(697,430);p.c(747,381,795,356,871,354)
+                if tucked {
+                    // The raised-arm artwork draws its own narrower shoulder.
+                    p.m(697,430);p.c(747,381,795,356,871,354)
+                } else {
+                    // Continue the tangent of the extended arm behind the ear.
+                    p.m(697,416);p.c(711,395,724,390,738,385.5)
+                    p.c(777,374,809,355.5,871,354)
+                }
                 p.c(985,352,1093,344,1144,418)
                 p.c(1169,458.5,1198.2,504.7,1221.8,560)
                 p.l(959,580);p.l(708,544);p.z()
@@ -117,6 +126,7 @@ struct SourceArt {
             c.within(skin){
                 c.ramp(skin,[ink(0xffdc6c),ink(0xffc530),ink(0xffcf3c),ink(0xffbf2e),ink(0xffdb53)],
                     [0,0.15,0.44,0.72,1],pt(700,397),pt(1180,495))
+                if !tucked {c.haze(CGRect(x:679,y:366,width:120,height:60),0xfff2b0,0.72,-19)}
                 c.haze(CGRect(x:738,y:412,width:311,height:147),0xffe579,0.73,12)
                 c.haze(CGRect(x:914,y:451,width:274,height:160),0xffdd5d,0.95,3)
                 c.haze(CGRect(x:1102,y:359,width:135,height:202),0xfff3aa,0.82,-26)

@@ -238,16 +238,24 @@ struct Director {
         if nextReaction-t<3 && current==nil {react(t)}
         else if current==nil {play(.brush,t)}
     }
+    // Stop a live typing expression before closing the lid or starting a
+    // selected performance. Otherwise a held clench can override the demo.
+    mutating func endTyping() {
+        needsRelease=false;finishBurst=false;burst = -100
+        lastKey = -100;typingStart = -100;lastReturn = -100
+        eraseCount=0;lastErase = -100
+        inputTimes.removeAll(keepingCapacity:true)
+    }
     mutating func process(_ t:Double,allowAuto:Bool,open:Bool) {
         if !open {
             forgetHover()
             current=nil;inBed=false;preview=nil;position = .keys;progress=0
-            chestProgress=nil;needsRelease=false;lastKey = -100;typingStart = -100;resetHead = -100
-            if !inputTimes.isEmpty {inputTimes.removeAll(keepingCapacity:true)}
+            chestProgress=nil;resetHead = -100
+            endTyping()
             if scene == .video && nextReaction<t+25 {nextReaction=t+number(25,35)}
             if scene == .music && nextListening<t+26 {nextListening=t+number(26,54)}
             since=t;nextIdle=t+number(45,90)
-            nextAdjust = .infinity;finishBurst=false;burst = -100
+            nextAdjust = .infinity
             return
         }
         if let demo=preview {

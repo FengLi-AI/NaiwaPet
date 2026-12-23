@@ -256,7 +256,7 @@ final class TrialWindow:NSWindow {
     // Used only by the standalone, window-local art viewer. It links
     // neither the global input source nor the desktop application's settings.
     func prepareArtPreview() {
-        title="奶蛙 · 表情精修预览"
+        title="奶蛙 · 原画表情预览"
         enable.isHidden=true
         done.title="关闭预览";done.toolTip="按 Esc 关闭预览"
         shortStatus="仅在窗口内试按"
@@ -294,7 +294,8 @@ final class TrialWindow:NSWindow {
         body.footer=footer
         tabs.frame=NSRect(x:round(w/2)-108,y:h-40,width:216,height:30)
         let maxHeight=landscape ? min(max(0,split-footer-6),column*0.75):min(max(0,h-split-50),(w-2*side)*0.75)
-        let fh=min(maxHeight,sizes?.selectedSegment==0 ? 135:sizes?.selectedSegment==1 ? 180:maxHeight)
+        let cap:CGFloat=sizes.map{[CGFloat(135),180,270][max(0,$0.selectedSegment)]} ?? maxHeight
+        let fh=min(maxHeight,cap)
         let fx=landscape ? side/2+(column-fh*4/3)/2:(w-fh*4/3)/2
         let fy=landscape ? footer+(split-footer-fh)/2:split+4+(maxHeight-fh)/2
         figure.frame=NSRect(x:fx,y:fy,width:fh*4/3,height:fh)
@@ -331,7 +332,10 @@ final class TrialWindow:NSWindow {
         body.needsDisplay=true
     }
     private func updateNote() {
-        if sizes != nil {note.stringValue="Esc 关闭预览";return}
+        if sizes != nil {
+            note.stringValue=note.frame.width>175 ? "⌘R 连播 8 个表情 · Esc 关闭":"⌘R 连播 · Esc 关闭"
+            return
+        }
         if note.frame.width<149 {note.stringValue="Esc 返回桌面";return}
         let small=note.frame.width<207
         note.stringValue=viewingActions ? (small ? "按字母试键 · Esc 返回":"按字母键试按 · Esc 返回桌面"):

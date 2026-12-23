@@ -103,7 +103,7 @@ import CoreGraphics
         _=think.step(11.01)
         check(think.director.nowPlaying == .think,"pause after ordinary typing")
         let narrow=think.step(11.92),awake=think.step(13.41)
-        check(narrow.face.features.heavy>0.74 && awake.face.features.startled>0.9,"think timing")
+        check(narrow.face.features.heavy>0.60 && narrow.face.features.drawing == .lips(.aside) && awake.face.features.startled>0.9,"think timing")
         print("PASS hover, cooldown, cancellation, media, slow blink and thinking pause")
         func moment(_ action:PreviewAction,_ elapsed:Double)->Expression {
             var p=live()
@@ -115,12 +115,12 @@ import CoreGraphics
         let lead=moment(.glance,0.13),settle=moment(.stare,0.54),hold=moment(.stare,1.05)
         check(lead.bearing == .desk && lead.look.x < -0.7,"eyes should lead the turn")
         check(settle.bearing == .front && settle.features.heavy<0.05 &&
-            hold.bearing == .front && hold.features.heavy>0.7 && hold.features.lidBias>0.08,"stare timing")
+            hold.bearing == .front && hold.features.heavy>0.67 && hold.features.lidBias>0.07,"stare timing")
         let press=moment(.drum,0.31).features,clench=moment(.drum,0.76).features
-        check(press.stern>0.9 && press.grit==0 && clench.grit>0.9,"effort should precede teeth")
+        check(press.stern>0.9 && press.drawing == .pose(.glare) && clench.drawing == .pose(.clench),"effort should precede teeth")
         let suspicion=moment(.doubt,0.36).features,sneer=moment(.doubt,0.85).features
-        check(suspicion.heavy>0.8 && suspicion.crooked==0 && sneer.crooked>0.6,"delayed mouth corner")
-        check(moment(.sing,0.50).features.gap>0.52 && moment(.sing,2.68).features.gap<0.03,"breath between notes")
+        check(suspicion.drawing == .pose(.sink) && sneer.drawing == .pose(.dismiss),"sidelong look")
+        check(moment(.sing,0.50).features.drawing == .pose(.song) && moment(.sing,2.68).features.drawing == .pose(.fond),"breath between notes")
         var normal=live()
         for tick in 0...60 {
             let t=Double(tick)/60
@@ -128,15 +128,15 @@ import CoreGraphics
             _=normal.step(t)
         }
         let focused=normal.step(1.05).face.features
-        check(focused.heavy>0.15 && focused.heavy<0.25 && focused.grit==0,"normal typing expression")
+        check(focused.heavy>0.15 && focused.heavy<0.25 && focused.drawing == .lips(.blank),"normal typing expression")
         normal.tap(.enter,1.12)
         for tick in 0...24 {_=normal.step(1.12+Double(tick)/60)}
-        check(normal.step(1.53).face.features.smile>0.32,"missing Return release")
+        check(normal.step(1.53).face.features.drawing == .lips(.secret),"missing Return release")
         for tick in 0...90 {_=normal.step(1.55+Double(tick)/60)}
         check(normal.step(3.1).face.features==Features(),"ordinary expression failed to settle")
         for i in 0..<3 {let t=3.2+0.26*Double(i);normal.tap(.erase,t);_=normal.step(t)}
         let erase=normal.step(3.96).face.features
-        check(erase.crooked>0.70 && erase.smile < -0.44,"typing masked delete expression")
+        check(erase.heavy>0.63 && erase.drawing == .lips(.alert),"typing masked delete expression")
         print("PASS gaze, delayed lids, clench, breath, concentration, Return and repeated delete")
 
         let art=try SourceArt(URL(fileURLWithPath:"Assets",isDirectory:true))
@@ -198,48 +198,49 @@ import CoreGraphics
             if let previous=keyboard {check(previous==pixels,"keyboard moved in \(cel)")}
             keyboard=pixels
         }
-        let tips:[Bearing:CGPoint]=[.desk:pt(817,426),.threeQuarter:pt(762,398),.profile:pt(714,388),
-                                     .toward:pt(849,406),.half:pt(877,414),.front:pt(936,399)]
+        print("PASS laugh seat and keyboard position")
+        // The mouth and irises on each bearing are now part of the original
+        // drawing. Never clear a rectangle of skin or stack a mobile mouth on
+        // a profile. The control points below are in stage space.
+        let landmarks:[Bearing:(CGPoint,CGPoint)]=[
+            .desk:(pt(907,358),pt(817,426)),.threeQuarter:(pt(813,335),pt(762,398)),
+            .profile:(pt(734,298),pt(714,388)),.toward:(pt(930,334),pt(849,406)),
+            .half:(pt(966,331),pt(877,414)),.front:(pt(1020,316),pt(936,399))]
         for turn in Bearing.allCases {
-            var open=Expression();open.bearing=turn
+            let (eye,tip)=landmarks[turn]!
+            let lid=CGRect(x:eye.x-42,y:eye.y-43,width:84,height:86)
+            let lip=CGRect(x:tip.x-24,y:tip.y-14,width:48,height:30)
+            let open=Expression(bearing:turn)
             var closed=open;closed.shut=1
-            func irisCount(_ f:Expression)->Int {
-                let image=drawScene(faceFrame){c in
+            var narrowed=open;narrowed.features.heavy=0.79
+            func crop(_ rect:CGRect,_ f:Expression)->CGImage {
+                drawScene(rect){c in
                     c.paint(rig.heads[turn.rawValue],headFrame);rig.eyes.paint(c,f)
                 }
-                let data=image.dataProvider!.data!
-                let bytes=CFDataGetBytePtr(data)!
-                var count=0
+            }
+            func mass(_ image:CGImage,lip:Bool=false)->Int {
+                let data=image.dataProvider!.data!,bytes=CFDataGetBytePtr(data)!
+                var total=0
                 for y in 0..<image.height {
                     for x in 0..<image.width {
                         let p=bytes+y*image.bytesPerRow+x*4
-                        if Int(p[1])-Int(p[2])>19 && Int(p[1])-Int(p[0])>20 {count+=1}
+                        let b=Int(p[0]),g=Int(p[1]),r=Int(p[2])
+                        let iris=(g>=r-14 && g-b>=26 && r<220) || (g<80 && r<90 && b<80)
+                        if p[3]>230 && (lip ? g<98 && r<204 && r>b+16:iris) {total+=1}
                     }
                 }
-                return count
+                return total
             }
-            var narrowed=open;narrowed.features.heavy=0.79
-            let on=irisCount(open),off=irisCount(closed)
-            let middle=irisCount(narrowed)
-            check(middle>30 && middle<on*2/3,"lids aren't narrowing \(turn) \(middle)/\(on)")
-            let tip=tips[turn]!
-            let skin=drawScene(CGRect(x:tip.x-55,y:tip.y-14,width:110,height:28)){
-                $0.paint(rig.heads[turn.rawValue],headFrame)
-            }
-            let pixels=skin.dataProvider!.data!,start=CFDataGetBytePtr(pixels)!
-            for y in 0..<skin.height {
-                for x in 0..<skin.width {
-                    let p=start+y*skin.bytesPerRow+x*4
-                    if p[3]>245 {check(p[1]>91,"old lip showing in \(turn) at \(x),\(y)")}
-                }
-            }
-            let lip=CGRect(x:tip.x-24,y:tip.y-14,width:48,height:30)
-            var parted=open;parted.features.purse=0.72;parted.features.gap=0.68
-            let rest=drawScene(lip){rig.eyes.paint($0,open)}
-            let hum=drawScene(lip){rig.eyes.paint($0,parted)}
-            check(difference(rest,hum)>3,"missing mobile lip at \(turn)")
-            check(on>900 && off<16,"iris mask \(turn) \(on)/\(off)")
+            let on=mass(crop(lid,open)),off=mass(crop(lid,closed)),middle=mass(crop(lid,narrowed))
+            check(on>1900 && off<18,"iris mask \(turn) \(on) / \(off)")
+            check(middle>60 && middle<on/2,"upper lid \(turn) \(middle)/\(on)")
+            let rest=crop(lip,open)
+            check(mass(rest,lip:true)>30,"lost original mouth in \(turn)")
+            check(difference(rest,crop(lip,closed))<0.15,"blink moved lip \(turn)")
+            var parted=open;parted.features.drawing = .lips(.hum)
+            let delta=difference(rest,crop(lip,parted))
+            check(turn == .desk ? delta>8:delta<0.15,"lip registration at \(turn) \(delta)")
         }
-        print("PASS stable seat, fixed keyboard, eyelids and lips at all six angles")
+        print("PASS intact original eyes and mouths, partial lids and blink at all six angles")
     }
 }

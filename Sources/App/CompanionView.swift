@@ -28,7 +28,7 @@ final class CompanionView:NSView {
     var hasAtlas:Bool {atlas != nil}
     private(set) var cacheHits=0
     private(set) var handDraws=0
-    var fineDetail=false {didSet {invalidatePoses()}}
+    var fineDetail=false {didSet {invalidatePoses();lastShut = -1}}
     private var resolution:CGFloat=0
     private var lastFront:Reach?,lastRear:Reach?
     private var lastGaze=CGPoint(x:99,y:99),lastShut:CGFloat = -1
@@ -313,6 +313,8 @@ final class CompanionView:NSView {
             scene.position=pt((1-fit)*bounds.width,(1-fit)*bounds.height*0.4)
         }
         if presentLaugh(state.laugh) {return}
+        let neck=rig.neckline(state)
+        if (throat.contents as AnyObject?) !== neck {throat.contents=neck}
         let resting=fold.resting
         let peak=resting>0 ? 0:movement.peak
         if lastPose != movement.pose {
@@ -367,7 +369,16 @@ final class CompanionView:NSView {
         head.setAffineTransform(CGAffineTransform(translationX:face.x,y:-face.y).rotated(by:-face.nod))
         cup.isHidden=face.earRelease<=0.002;cupShadow.isHidden=cup.isHidden
         if !cup.isHidden {let k=face.earRelease;cup.setAffineTransform(CGAffineTransform(translationX:5*k,y:3*k).rotated(by:k*0.141))}
-        if changed || lastFeatures != face.features || abs(face.look.x-lastGaze.x)+abs(face.look.y-lastGaze.y)>0.012 || abs(face.shut-lastShut)>0.003 {
+        // A held drawing owns the whole expression. Breathing, the
+        // swinging body or a background gaze change only move its parent.
+        let redraw:Bool
+        if face.bearing == .desk,case .pose = face.features.drawing {
+            redraw=lastShut<0 || lastFeatures.drawing != face.features.drawing
+        } else {
+            let travel=abs(face.look.x-lastGaze.x)+abs(face.look.y-lastGaze.y)
+            redraw=lastFeatures != face.features || travel>0.012 || abs(face.shut-lastShut)>0.003
+        }
+        if changed || redraw {
             eyes.contents=drawScene(faceFrame,scale:fineDetail ? 1:max(0.625,resolution)){c in rig.eyes.paint(c,face)}
             lastGaze=face.look;lastShut=face.shut;lastFeatures=face.features
         }
