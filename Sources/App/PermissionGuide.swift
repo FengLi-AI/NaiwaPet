@@ -24,7 +24,7 @@ extension Desktop {
         }
         let screen=trial?.screen ?? panel.screen ?? NSScreen.main
         guard let area=screen?.visibleFrame else{return}
-        let guide=PermissionWindow(illustration:pet.rig.original,area:area)
+        let guide=PermissionWindow(illustration:pet.rig.guidePortrait,area:area)
         permissionGuide=guide
         guide.keyboardAction={ [weak self] in self?.configureInput() }
         guide.musicAction={ [weak self] in self?.configureMusic() }

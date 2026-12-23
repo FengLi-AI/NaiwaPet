@@ -6,16 +6,21 @@ let farRegion=CGRect(x:378,y:363,width:416,height:480)
 let occluding=emptyBody.union(floorEdge,using:.winding)
 let assembled=CGRect(x:26,y:43,width:1312,height:960)
 struct Theatre {
-    let base,throat,head,lid,metal,lamp,sleep,nearRoot,farRoot,original:CGImage
+    let base,throat,lid,metal,lamp,sleep,nearRoot,farRoot:CGImage
+    let laughter:LaughArt
+    let heads:[CGImage]
+    var head:CGImage {heads[Bearing.desk.rawValue]}
     let gestures:GestureBank
     let earPiece,cheek:CGImage
     let eyes:Eyes
     let paws:Paws
     init(_ input:SourceArt) {
-        earPiece=input.earPiece();cheek=input.cheekUnderCup();paws=Paws(input);eyes=Eyes(input);gestures=GestureBank(input)
-        throat=input.neckBridge();lamp=input.logoHalo();base=input.basePlate();head=input.head();lid=input.cover();metal=input.closedCover()
+        heads=Bearing.allCases.map{$0.portrait(input.turns)}
+        earPiece=input.earPiece(heads[Bearing.desk.rawValue]);cheek=input.cheekUnderCup()
+        paws=Paws(input);eyes=Eyes();gestures=GestureBank(input)
+        throat=input.neckBridge();lamp=input.logoHalo();base=input.basePlate();lid=input.cover();metal=input.closedCover()
         sleep=input.tucked()
-        original=input.source.plate
+        laughter=LaughArt(input.laughter,beats:input.laughBeats,arc:input.laughArc,base:base)
         nearRoot=drawScene(collarBox){c in
             let area=path { p in
                 p.m(967,498);p.l(1102,409);p.l(1190,496)
@@ -114,16 +119,12 @@ struct Theatre {
         }
     }
     func paint(_ c:CGContext,far:Reach=Reach(side:.far),near:Reach=Reach(side:.near),face:Expression=Expression(),fold:Fold=Fold(),glow:Bool=true,light:CGFloat=0) {
-        c.paint(base,stage)
-        let a=far.withdrawing(fold.closed),b=near.withdrawing(fold.closed)
-        if fold.resting==0 {arm(c,a,glow:glow);arm(c,b,glow:glow)}
-        else {c.paint(folding(a,b,amount:fold.resting),tuckFrame)}
-        c.scoped {
-            c.translateBy(x:face.x,y:face.y)
-            c.rotateAt(962,469,face.nod)
-            c.paint(head,headFrame)
-            eyes.paint(c,face)
-        }
-        lidPanel(c,fold,light:light)
+        let s=ActionState(far:far,near:near,face:face,fold:fold,light:light)
+        perform(c,s,glow:glow)
+    }
+    // A small guide illustration generated on demand from the same artwork
+    // as the desktop window. Avoid keeping a full old portrait in memory.
+    var guidePortrait:CGImage {
+        drawScene(stage,scale:0.32){perform($0,ActionState())}
     }
 }

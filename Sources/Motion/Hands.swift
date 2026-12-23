@@ -86,12 +86,29 @@ private struct InkPatch {
     }
     func paint(_ c:CGContext){c.paint(image,rect)}
 }
+extension CGContext {
+    // Tint in palm coordinates before the wrist and fingertips articulate.
+    // Only darken opaque skin; the transparent space between fingers stays clear.
+    func shadeDigits(from:CGPoint,to:CGPoint) {
+        scoped {
+            setBlendMode(.sourceAtop)
+            let shade=CGGradient(colorsSpace:space,colors:[ink(0x442410,0.54),ink(0x684021,0.34),ink(0x934c23,0)] as CFArray,locations:[0,0.55,1])!
+            drawLinearGradient(shade,start:from,end:to,options:[.drawsBeforeStartLocation])
+        }
+    }
+}
 struct Paws {
     private let nearBase,farBase:InkPatch
     private let front,back:[InkPatch]
     init(_ art:SourceArt) {
-        let n=spriteCrop(art.source.paper,nearBox)
-        let f=spriteCrop(art.deck,farBox)
+        let n=drawScene(nearBox){c in
+            c.paint(art.source.paper)
+            c.shadeDigits(from:pt(676,815),to:pt(778,758))
+        }
+        let f=drawScene(farBox){c in
+            c.paint(art.deck)
+            c.shadeDigits(from:pt(500,657),to:pt(565,573))
+        }
         nearBase=InkPatch(nearBox){Self.nearPalm($0,n)}
         farBase=InkPatch(farBox){Self.farPalm($0,f)}
         front=fingertips.indices.map{i in
@@ -171,7 +188,12 @@ struct Paws {
         c.scoped {
             pose.apply(c)
             let near=pose.side == .near
-            if near && (pose.raised == .headphone || pose.raised == .chin || pose.raised == .bothEars) {
+            if !near && pose.fromBelly {
+                c.beginTransparencyLayer(auxiliaryInfo:nil)
+                farBase.paint(c)
+                c.overlap(from:pt(523,644),to:pt(554,596))
+                c.endTransparencyLayer()
+            } else if near && (pose.fromBelly || pose.raised == .headphone || pose.raised == .chin || pose.raised == .bothEars) {
                 c.beginTransparencyLayer(auxiliaryInfo:nil)
                 nearBase.paint(c)
                 c.overlap(from:pt(754,780),to:pt(781,771))

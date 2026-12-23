@@ -66,7 +66,27 @@ struct Director {
     var lastTurn = -100.0
     var oldSense:CGFloat=0
     var swerves=0
+    // A pass over the local pet window. Track displacement, not event count,
+    // so the gesture also works with high-rate, sub-point trackpad events.
+    private var passOrigin:CGFloat=0
+    private var passStart = -100.0
+    private var lastHover = -100.0
+    private var crossedAt:Double?
+    private var lastGlance = -100.0
+    private var lastPonder = -100.0
+    mutating func forgetHover() {
+        crossedAt=nil;lastHover = -100;lastTurn = -100
+        swerves=0;oldSense=0
+    }
     mutating func hover(_ point:CGPoint,_ now:Double) {
+        if now-lastHover>0.32 || now-passStart>0.78 {
+            passOrigin=point.x;passStart=now
+        }
+        lastHover=now
+        if abs(point.x-passOrigin)>=0.38 && scene == .quiet && !dragged && !inBed &&
+            current==nil && now-lastKey>1.25 && now-lastGlance>14 {
+            crossedAt=now
+        }
         let delta=point.x-hoverSpot.x
         hoverSpot=point
         if abs(delta)<0.025 {return}
@@ -95,6 +115,7 @@ struct Director {
     mutating func setScene(_ new:MediaScene,_ t:Double) {
         guard new != scene else{return}
         if scene != .quiet || current != nil || inBed {easeOut(t)}
+        forgetHover()
         scene=new;mediaSince=t;since=t;glanceAtPointer = -100
         current=nil;inBed=false
         nextIdle=t+number(45,90)
@@ -104,11 +125,15 @@ struct Director {
     }
     mutating func play(_ beat:Beat,_ t:Double,interrupt:Bool=true) {
         if dragged || (current != nil && !interrupt) {return}
+        crossedAt=nil
         current=Cue(beat:beat,started:t)
+        if beat == .glance {lastGlance=t}
+        if beat == .think {lastPonder=t}
         if beat == .lookLamp {lastLight=t}
         if beat == .laugh {recentLaugh=t}
     }
     mutating func preview(_ action:PreviewAction,_ t:Double) {
+        forgetHover()
         let run=PreviewRun(action:action,start:t)
         setScene(action.scene,t);mediaSince=t
         preview=run;current=run.cue
@@ -140,7 +165,7 @@ struct Director {
         }
         if t-since>0.2 || nextIdle<t+45 {nextIdle=t+number(45,90)}
         current=nil;since=t;lastInteraction=t;inBed=false
-        if typing {urgentReturn=true}
+        if typing {urgentReturn=true;forgetHover()}
         nextAdjust = .infinity
         if scene == .video && nextReaction<t+3 {nextReaction=t+number(25,35)}
     }
@@ -174,6 +199,7 @@ struct Director {
     }
     mutating func startDrag(_ t:Double) {
         interrupt(t,typing:false)
+        forgetHover()
         grabbed=t;dragged=true;shakeEnergy=0
         burst = -100;finishBurst=false;needsRelease=false;dragTime=t
     }
@@ -214,6 +240,7 @@ struct Director {
     }
     mutating func process(_ t:Double,allowAuto:Bool,open:Bool) {
         if !open {
+            forgetHover()
             current=nil;inBed=false;preview=nil;position = .keys;progress=0
             chestProgress=nil;needsRelease=false;lastKey = -100;typingStart = -100;resetHead = -100
             if !inputTimes.isEmpty {inputTimes.removeAll(keepingCapacity:true)}
@@ -246,6 +273,24 @@ struct Director {
         switch scene {
         case .quiet:
             if t-since > (night ? 113:180) && current==nil {inBed=true}
+            if let crossed=crossedAt {
+                // Let the real pointing hand finish first. A continuous move,
+                // a click or another action must never leave a queued turn.
+                if t-crossed>0.56 {crossedAt=nil}
+                else if t-max(lastHover,lastInteraction)>0.16 {
+                    crossedAt=nil
+                    if current==nil && !inBed && t-lastKey>1.25 && t-lastGlance>14 {
+                        play(.glance,t)
+                        nextIdle=max(nextIdle,t+14)
+                    }
+                }
+            }
+            // One thinking pause after sustained, ordinary typing. Don't
+            // chain this to an angry outburst or replay on waking the timer.
+            if current==nil && !inBed && since==lastKey && t-lastPonder>72 &&
+                lastKey-typingStart>5.2 && t-lastKey>=4.8 && t-lastKey<5.4 && t-burst>12 {
+                play(.think,t)
+            }
             if t>=nextIdle && current==nil && free && !inBed {
                 let item=pick([.hum,.hum,.glance,.tapPad,.adjust,.yawn,.think,.guardBelly],except:lastIdle)
                 play(item,t);lastIdle=item

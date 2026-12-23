@@ -9,10 +9,13 @@ final class DesktopPanel:NSPanel {
 final class CompanionView:NSView {
     let rig:Theatre
     private let scene=CALayer(),base=CALayer(),front=CALayer(),rear=CALayer()
+    private let laughing=CALayer(),desk=CALayer()
+    private var laughCel:LaughCel?
     private let head=CALayer(),eyes=CALayer(),lid=CALayer(),lamp=CALayer(),tucked=CALayer()
     private let upperPalm=CALayer(),throat=CALayer(),holdBehind=CALayer(),holdFront=CALayer(),cup=CALayer(),cupShadow=CALayer()
     private var last=ActionState()
     private var lastPose=Stance.keys
+    private var lastBearing=Bearing.desk
     private var lastFeatures=Features()
     private var lastStage=CGAffineTransform.identity
     private var lastFrameBounds=[farRegion,nearRegion]
@@ -102,13 +105,17 @@ final class CompanionView:NSView {
         let onLid=p.applying(last.fold.plane.inverted())
         if last.fold.gloss>0.25 && topPanel.contains(onLid) &&
             hypot((onLid.x-lampCenter.x)/67,(onLid.y-lampCenter.y)/87)<1.0 {return .logo}
+        if let sample=last.laugh {
+            guard !floorEdge.contains(p) && !topPanel.contains(onLid) else{return .other}
+            return sample.part(at:p)
+        }
         let localHead=head.convert(local,from:root)
         let h=pt(headFrame.minX+localHead.x,headFrame.maxY-localHead.y)
         let nearEar=h.applying(last.face.unseat.inverted())
-        if cupMask.contains(nearEar) || hypot((h.x-724)/47,(h.y-289)/95)<1 {
+        if last.face.bearing.isCup(nearEar) {
             return .headphone
         }
-        if neck.contains(h) && hypot((h.x-928)/223,(h.y-292)/222)<1.04 {return .head}
+        if last.face.bearing.isFace(h) {return .head}
         if emptyBody.contains(p) && !floorEdge.contains(p) && !topPanel.contains(onLid) {return .belly}
         return .other
     }
@@ -151,6 +158,9 @@ final class CompanionView:NSView {
         part(cup,head,cupRect,rig.earPiece,pt(1127,280),container:headFrame)
         part(upperPalm,scene,handFrontRect)
         part(holdFront,scene,holdBox)
+        part(laughing,scene,stage,nil,LaughSample.seat)
+        part(desk,scene,stage,rig.laughter.deck)
+        laughing.isHidden=true;desk.isHidden=true
         for (i,l) in edgeLayers.enumerated(){
             part(l,scene,stage)
             l.fillColor=nil
@@ -233,12 +243,42 @@ final class CompanionView:NSView {
     // fully hidden and in flight neither contact cel may remain visible.
     var singleFoldPose:Bool {
         guard !still,!scene.isHidden,tucked.isHidden,upperPalm.isHidden else{return false}
+        if let sample=last.laugh {
+            return laughCel==sample.cel && !desk.isHidden && !laughing.isHidden &&
+                [front,rear,holdBehind,holdFront,head,throat].allSatisfy{$0.isHidden}
+        }
+        guard desk.isHidden,laughing.isHidden,!head.isHidden,!throat.isHidden else{return false}
         if holdBehind.isHidden {
             return holdFront.isHidden && !front.isHidden && !rear.isHidden &&
                 front.opacity==1 && rear.opacity==1
         }
         return front.isHidden && rear.isHidden && holdBehind.opacity==1 &&
             (holdFront.isHidden || holdFront.opacity==1)
+    }
+    // A single drawing owns the two arms at peak laughter. Keep the
+    // original keyboard, hinge, edge highlights and lamp above the drawing.
+    private func presentLaugh(_ sample:LaughSample?) -> Bool {
+        guard let sample=sample else {
+            if laughCel != nil {
+                laughCel=nil;desk.isHidden=true;laughing.isHidden=true
+                base.contents=rig.base;throat.isHidden=false;head.isHidden=false
+            }
+            return false
+        }
+        if laughCel==nil {
+            base.contents=rig.laughter.shadow
+            for layer in [upperPalm,tucked,front,rear,holdFront,holdBehind,throat,head] {layer.isHidden=true}
+            desk.isHidden=false;laughing.isHidden=false
+        }
+        if sample.cel != laughCel {
+            laughCel=sample.cel
+            let r=sample.cel.placement,a=LaughSample.seat
+            laughing.bounds=CGRect(origin:.zero,size:r.size)
+            laughing.anchorPoint=pt((a.x-r.minX)/r.width,(r.maxY-a.y)/r.height)
+            laughing.contents=rig.laughter.drawings[sample.cel.rawValue]
+        }
+        laughing.setAffineTransform(CGAffineTransform(translationX:0,y:sample.lift).rotated(by:-sample.angle))
+        return true
     }
     func display(_ state:ActionState) {
         last=state;changes+=1
@@ -272,6 +312,7 @@ final class CompanionView:NSView {
             scene.setAffineTransform(mirror.concatenating(CGAffineTransform(scaleX:bounds.width/stage.width*fit,y:bounds.height/stage.height*fit)))
             scene.position=pt((1-fit)*bounds.width,(1-fit)*bounds.height*0.4)
         }
+        if presentLaugh(state.laugh) {return}
         let resting=fold.resting
         let peak=resting>0 ? 0:movement.peak
         if lastPose != movement.pose {
@@ -318,10 +359,15 @@ final class CompanionView:NSView {
         }
         lastStow=resting
         let face=state.face
+        let changed=lastBearing != face.bearing
+        if changed {
+            head.contents=rig.heads[face.bearing.rawValue]
+            lastBearing=face.bearing
+        }
         head.setAffineTransform(CGAffineTransform(translationX:face.x,y:-face.y).rotated(by:-face.nod))
         cup.isHidden=face.earRelease<=0.002;cupShadow.isHidden=cup.isHidden
         if !cup.isHidden {let k=face.earRelease;cup.setAffineTransform(CGAffineTransform(translationX:5*k,y:3*k).rotated(by:k*0.141))}
-        if lastFeatures != face.features || abs(face.look.x-lastGaze.x)+abs(face.look.y-lastGaze.y)>0.012 || abs(face.shut-lastShut)>0.003 {
+        if changed || lastFeatures != face.features || abs(face.look.x-lastGaze.x)+abs(face.look.y-lastGaze.y)>0.012 || abs(face.shut-lastShut)>0.003 {
             eyes.contents=drawScene(faceFrame,scale:fineDetail ? 1:max(0.625,resolution)){c in rig.eyes.paint(c,face)}
             lastGaze=face.look;lastShut=face.shut;lastFeatures=face.features
         }

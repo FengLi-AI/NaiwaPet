@@ -229,7 +229,7 @@ extension Desktop {
             trial?.close()
             expect(pilot.mode == .beat && defaults.initialMode == .beat,"preview not persisted")
         }
-        print("PASS 20 previews, Q/P interruption, keyboard focus, Esc, normal/slow clock, 8 window sizes, cancel and full screen")
+        print("PASS \(t.scenes.count) previews, Q/P interruption, keyboard focus, Esc, normal/slow clock, 8 window sizes, cancel and full screen")
     }
     private func testConnection(_ mock:LocalKeyboard) {
         beginTrial()

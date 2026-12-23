@@ -34,8 +34,12 @@ struct GestureBank {
             p.q(1011,536,980,525.6)
             p.q(960,520,932,507.7);p.z()
         }
+        func colorGrip(_ c:CGContext) {
+            c.within(curled){c.shadeDigits(from:pt(1041,501),to:pt(905,484))}
+        }
         restingFingers=drawScene(gripFrame){c in
             c.within(curled){c.paint(fold)}
+            colorGrip(c)
             c.overlap(from:pt(971,510),to:pt(926,525))
         }
         let crossing=path { p in
@@ -54,6 +58,7 @@ struct GestureBank {
         let crossed=drawScene(holdBox){ c in
             c.within(emptyBody) {c.cel(boundary,feather:40){c.paint(fold)}}
             c.within(crossing){c.paint(fold)}
+            colorGrip(c)
         }
         // Only the tips and top of the folded wrist pass in front of a
         // nodding chin. Dissolve their lower edge inside the opaque arm so
@@ -70,6 +75,7 @@ struct GestureBank {
         }
         folded=Hold(crossed,drawScene(holdBox){c in
             c.cel(forearm,feather:2.4) {c.paint(fold)}
+            colorGrip(c)
             c.overlap(from:pt(0,516),to:pt(0,565))
         })
         belly=Hold(drawScene(holdBox){c in c.paint(art.tucked(),tuckFrame)})
@@ -111,6 +117,7 @@ struct GestureBank {
             let contact=fingers(im,shape)
             return drawScene(holdBox){ c in
                 c.paint(contact,holdBox)
+                c.shadeDigits(from:pt(0,y-135),to:pt(0,y-41))
                 c.overlap(from:pt(0,y-42),to:pt(0,y-6))
             }
         }
@@ -160,10 +167,14 @@ struct GestureBank {
         let cover=art.coverBoth
         both=Hold(lowerArm(cover,nearArea){ c in
             c.within(emptyBody){c.cel(bothUnder,feather:32) {c.paint(cover)}}
-            c.within(outside){c.paint(cover)}
+            c.within(outside){
+                c.paint(cover)
+                c.shadeDigits(from:pt(0,300),to:pt(0,375))
+            }
         },drawScene(holdBox){c in
             c.paint(top(cover,nearContact,564),holdBox)
             c.cel(farContact,feather:3.5){c.paint(cover)}
+            c.shadeDigits(from:pt(0,300),to:pt(0,375))
         })
     }
 }
@@ -183,7 +194,12 @@ extension Reach {
             let held=Reach(side:side)
             var crossed=Arrangement();crossed.pose = .crossed;crossed.progress=1
             var arm=held.posed(crossed)
-            let other=held.withdrawing(1)
+            var other=held.withdrawing(1)
+            // In the new drawings the hands rest lower than when guarding
+            // the tummy. Move both wrists there before exchanging silhouettes.
+            if arrangement.loweringToLaugh {
+                other.travel=other.travel+(near ? pt(-29,72):pt(-14,51))
+            }
             let curve=sin(.pi*mixFactor)
             arm.travel=pointLerp(arm.travel,other.travel,mixFactor)+pt((near ? 13:-11)*curve,(near ? 13:-9)*curve)
             arm.height=0;arm.bend=[0,0,0,0];arm.angle=mix(arm.angle,near ? other.angle:-1.96,mixFactor)
@@ -277,6 +293,11 @@ extension Theatre {
         c.scoped {
             c.concatenate(movement.transform())
             let fold=state.fold
+            if let sample=state.laugh {
+                laughter.paint(c,sample)
+                lidPanel(c,fold,light:logo ? state.light:0)
+                return
+            }
             c.paint(base,stage)
             let a=state.far.posed(movement).withdrawing(fold.closed)
             let b=state.near.posed(movement).withdrawing(fold.closed)
@@ -310,7 +331,7 @@ extension Theatre {
             c.scoped {
                 c.translateBy(x:face.x,y:face.y)
                 c.rotateAt(962,469,face.nod)
-                c.paint(head,headFrame)
+                c.paint(heads[face.bearing.rawValue],headFrame)
                 eyes.paint(c,face)
                 if face.earRelease>0.002 {c.paint(cheek,cupRect);c.concatenate(face.unseat);c.paint(earPiece,cupRect)}
             }

@@ -142,7 +142,7 @@ struct Pilot {
         intent=VideoPointer()
         lastMove = -100;lastClick = -100;waitingClick=false
         director.glanceAtPointer = -100
-        director.lastTurn = -100
+        director.forgetHover()
     }
     mutating func mouse(_ location:CGPoint,_ now:Double,clicked:Bool=false,travel:CGFloat?=nil) {
         guard mode != .rest && !director.dragged && readyForInput else{return}
@@ -160,6 +160,7 @@ struct Pilot {
         padAim=location
         lastMove=now
         if clicked {
+            director.forgetHover()
             if padLevel>0.74 {lastClick=now}
             else {waitingClick=true}
         }
@@ -199,7 +200,11 @@ struct Pilot {
         let blinkTime=(t-nextBlink)/(mode == .slow ? 1.5:1)
         var shut:CGFloat=0
         if blinkTime>=0 {
-            if blinkTime<0.22 {shut=ease(blinkTime/0.073)*(1-ease((blinkTime-0.104)/0.112))}
+            let linger=mode.observes && director.scene == .quiet && director.current==nil &&
+                t-director.since>12 && blinkIndex%5==2 && !director.dragged
+            if linger && blinkTime<0.59 {
+                shut=ease(blinkTime/0.143)*(1-ease((blinkTime-0.32)/0.27))
+            } else if blinkTime<0.22 {shut=ease(blinkTime/0.073)*(1-ease((blinkTime-0.104)/0.112))}
             else {
                 blinkIndex+=1
                 nextBlink=t+(blinkIndex%6==4 ? 0.168:Double.random(in:2.2...5.1))

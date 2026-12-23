@@ -145,6 +145,7 @@ final class TrialWindow:NSWindow {
     var speedChanged:((Bool)->Void)?
     let tabs:NSSegmentedControl=TrialSwitch(labels:["试按键区","动作预览"],trackingMode:.selectOne,target:nil,action:nil)
     let speed:NSSegmentedControl=TrialSwitch(labels:["正常","慢动作"],trackingMode:.selectOne,target:nil,action:nil)
+    private var sizes:NSSegmentedControl?
     let demo:NSButton=TrialButton(title:"日常演示",target:nil,action:nil)
     let enable:NSButton=TrialButton(title:"开启跨应用跟打…",target:nil,action:nil)
     let done:NSButton=TrialButton(title:"完成",target:nil,action:nil)
@@ -224,7 +225,8 @@ final class TrialWindow:NSWindow {
             .approve,.giggle,.laugh,.doubt,
             .surprise,.holdChin,.sleep,.stretch,
             .head,.belly,.headset,.light,
-            .drag,.spin,.earmuffs,.wake]
+            .drag,.spin,.earmuffs,.wake,
+            .glance,.stare,.hands,.yawn]
         for a in actions {
             let cell=ActionCap(a,frame:.zero)
             cell.target=self;cell.action=#selector(choosePreview(_:))
@@ -251,6 +253,24 @@ final class TrialWindow:NSWindow {
         if enable.isHidden && navigation===enable {focus(done)}
         layoutContents()
     }
+    // Used only by the standalone, window-local art viewer. It links
+    // neither the global input source nor the desktop application's settings.
+    func prepareArtPreview() {
+        title="奶蛙 · 动作预览"
+        enable.isHidden=true
+        done.title="关闭预览";done.toolTip="按 Esc 关闭预览"
+        shortStatus="仅在窗口内试按"
+        status.toolTip="按 Q 或 P，随时切回打字"
+        let sizes=TrialSwitch(labels:["迷你","标准","放大"],trackingMode:.selectOne,
+                              target:self,action:#selector(changeSize))
+        sizes.segmentStyle = .rounded;sizes.focusRingType = .none
+        sizes.selectedSegment=2
+        sizes.setAccessibilityLabel("奶蛙预览尺寸")
+        sizes.toolTip="迷你为 180 点，标准为 240 点。放大显示更多细节。"
+        self.sizes=sizes;body.addSubview(sizes)
+        layoutContents();showActions(true)
+    }
+    @objc private func changeSize() {layoutContents()}
     func fit(to rect:CGRect,center:Bool) {
         let size=Self.dimensions(rect.size)
         let x=center ? rect.midX-size.width/2:frame.minX
@@ -268,13 +288,15 @@ final class TrialWindow:NSWindow {
         let landscape=w>=620 && h<450
         let column:CGFloat=landscape ? min(round(w*0.36),w-438):0
         let left=side+column
-        let split=landscape ? h-46:min(318,max(189,round(h*(h<360 ? 0.55:0.34)+(h<360 ? 25:105))))
+        let panel=min(350,max(199,round(h*(h<360 ? 0.55:0.34)+(h<360 ? 25:125))))
+        let split=landscape ? h-46:min(h-60,panel)
         body.split=split
         body.footer=footer
         tabs.frame=NSRect(x:round(w/2)-108,y:h-40,width:216,height:30)
-        let fh=landscape ? min(max(0,split-footer-6),column*0.75):min(max(0,h-split-50),(w-2*side)*0.75)
+        let maxHeight=landscape ? min(max(0,split-footer-6),column*0.75):min(max(0,h-split-50),(w-2*side)*0.75)
+        let fh=min(maxHeight,sizes?.selectedSegment==0 ? 135:sizes?.selectedSegment==1 ? 180:maxHeight)
         let fx=landscape ? side/2+(column-fh*4/3)/2:(w-fh*4/3)/2
-        let fy=landscape ? footer+(split-footer-fh)/2:split+4
+        let fy=landscape ? footer+(split-footer-fh)/2:split+4+(maxHeight-fh)/2
         figure.frame=NSRect(x:fx,y:fy,width:fh*4/3,height:fh)
         let bar=split-row/2
         demo.frame=NSRect(x:left-5,y:bar-16,width:101,height:32)
@@ -293,13 +315,14 @@ final class TrialWindow:NSWindow {
                 c.frame=CGRect(x:x.rounded(),y:(y+2).rounded(),width:floor(dx-4),height:floor(dy-(compact ? 2:4)))
             }
         }
-        grid(keys,4);grid(scenes,5)
+        grid(keys,4);grid(scenes,CGFloat((scenes.count+3)/4))
         let y=round(footer/2)
         let back:CGFloat=narrow ? 111:122
         let activate:CGFloat=narrow ? 138:148
         done.frame=NSRect(x:w-side-back+4,y:y-17,width:back,height:34)
         enable.frame=NSRect(x:done.frame.minX-activate-6,y:y-17,width:activate,height:34)
-        let textWidth=(enable.isHidden ? done:enable).frame.minX-side-5
+        sizes?.frame=enable.frame.insetBy(dx:0,dy:2)
+        let textWidth=(enable.isHidden && sizes==nil ? done:enable).frame.minX-side-5
         status.stringValue=textWidth<195 ? shortStatus:status.toolTip ?? shortStatus
         status.frame=NSRect(x:side,y:y-1,width:textWidth,height:19)
         note.frame=NSRect(x:side,y:y-19,width:textWidth,height:18)
@@ -308,6 +331,7 @@ final class TrialWindow:NSWindow {
         body.needsDisplay=true
     }
     private func updateNote() {
+        if sizes != nil {note.stringValue="Esc 关闭预览";return}
         if note.frame.width<149 {note.stringValue="Esc 返回桌面";return}
         let small=note.frame.width<207
         note.stringValue=viewingActions ? (small ? "按字母试键 · Esc 返回":"按字母键试按 · Esc 返回桌面"):
@@ -404,6 +428,7 @@ final class TrialWindow:NSWindow {
         var order:[NSControl]=[tabs]
         if viewingActions {order.append(contentsOf:[demo,speed]);order.append(contentsOf:scenes)}
         else {order.append(contentsOf:keys)}
+        if let sizes=sizes {order.append(sizes)}
         if !enable.isHidden {order.append(enable)}
         order.append(done)
         let current=order.firstIndex(where:{$0===navigation}) ?? (dir>0 ? -1:0)
@@ -414,6 +439,9 @@ final class TrialWindow:NSWindow {
         let dy=code==126 ? -1:code==125 ? 1:0
         if navigation===tabs && dx != 0 {showActions(dx>0);return}
         if navigation===speed && dx != 0 {setSlow(dx>0);return}
+        if let sizes=sizes,navigation===sizes && dx != 0 {
+            sizes.selectedSegment=max(0,min(2,sizes.selectedSegment+dx));changeSize();return
+        }
         let grid:[NSControl]
         if viewingActions {grid=scenes} else {grid=keys}
         if let current=grid.firstIndex(where:{$0===navigation}) {
@@ -441,6 +469,7 @@ final class TrialWindow:NSWindow {
                 guard !event.isARepeat else{return}
                 if navigation===tabs {showActions(!viewingActions)}
                 else if navigation===speed {setSlow(!slow)}
+                else if let sizes=sizes,navigation===sizes {sizes.selectedSegment=(sizes.selectedSegment+1)%3;changeSize()}
                 else if let button=navigation as? NSButton {button.performClick(nil)}
                 else if typing {toggleDemo()}
                 else if let scene=scenes.first(where:{$0.playing}) ?? scenes.first {focus(scene);choosePreview(scene)}

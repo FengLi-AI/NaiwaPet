@@ -17,11 +17,29 @@ private struct CrossArm {
     func arm() -> CGPath {
         let a=hand.world(pt(494,608)),b=hand.world(pt(563,648))
         let e=elbow
+        if hand.fromBelly {
+            // Keep the wrist inside the far forearm as the palm turns inwards.
+            // At the low end of the laugh it can be below the elbow, so the
+            // keyboard-to-chest control points would fold back on themselves.
+            let lower=a+pt(23,-2),upper=b+pt(21,3)
+            let crook=pointLerp(pt(692,539),pt(741,515),t)
+            let span=max(15,upper.x-crook.x)
+            return path {p in
+                p.m(738,386.5)
+                p.addCurve(to:e,control1:pt(677,418),control2:e+pt(0,-66))
+                p.addCurve(to:lower,control1:e+pt(-1,79+max(0,lower.y-e.y-62)*0.5),
+                           control2:pt(lower.x-min(65,(lower.x-e.x)*0.55),max(lower.y+2,e.y+71)))
+                p.addLine(to:upper)
+                p.addCurve(to:crook,control1:upper+pt(-0.46*span,-4),control2:crook+pt(span*0.34,0))
+                p.addCurve(to:pt(777,421),control1:crook+pt(3,-57),control2:pt(754,469))
+                p.l(773,401);p.z()
+            }
+        }
         let tip=route(pt(518,566),pt(596,585),pt(678,601),pt(718,604))
         let inside=route(pt(649,573),pt(710,500),pt(720,506),pt(741,515))
-        let drop=hand.fromBelly ? 1:ease(t/0.38)
+        let drop=ease(t/0.38)
         let normal=pt(-0.587,0.81).rotated(-0.63*drop,around:.zero)
-        let corner=hand.fromBelly ? 0.10*(1-t):2.1*(1-ease(t/0.78))
+        let corner=2.1*(1-ease(t/0.78))
         let turn=pt(cos(corner),sin(corner))
         let dir=pt(0.538,-0.843).rotated(hand.angle,around:.zero)
         let arc=hypot(tip.x-e.x,tip.y-e.y)
@@ -34,7 +52,7 @@ private struct CrossArm {
             p.addCurve(to:tip,control1:e+normal*(arc*0.41),control2:tip-turn*(arc*0.39))
             p.addCurve(to:a,control1:tip+turn*(tail*0.35),control2:a+dir*(tail*0.36))
             p.addLine(to:b)
-            let backTurn=hand.fromBelly ? 1:ease((t-0.36)/0.23)
+            let backTurn=ease((t-0.36)/0.23)
             let behind=pointLerp((b-inside)*0.38,pt(back*0.42,-back*0.12),backTurn)
             p.addCurve(to:inside,control1:b+dir*(back*0.33),control2:inside+behind)
             p.addCurve(to:pt(777,421),control1:inside+pt(40*(1-backTurn)+4,-43),control2:pt(754,473))
@@ -73,6 +91,9 @@ extension Theatre {
             c.haze(CGRect(x:e.x+65,y:e.y-99,width:121,height:127),0xb55a03,0.52*weight,28)
             c.haze(CGRect(x:e.x-60,y:e.y-81,width:199,height:128),0xffe575,0.31)
             c.haze(CGRect(x:wrist.x-107,y:wrist.y-79,width:205,height:142),0xffc174,0.84)
+            if r.fromBelly {
+                c.haze(CGRect(x:wrist.x-85,y:wrist.y-117,width:192,height:235),0x86451c,0.75)
+            }
         }
         c.scoped {
             let scale=abs(c.ctm.a)
@@ -159,6 +180,9 @@ extension Theatre {
                 c.haze(CGRect(x:980,y:367,width:229,height:278),0xffd651,0.73)
                 c.haze(CGRect(x:center.x-140,y:center.y-112,width:294,height:214),0xfeb368,0.96*(1-turn))
                 c.haze(CGRect(x:center.x-124,y:center.y-108,width:293,height:213),0xffd851,0.80*turn,29)
+                if r.fromBelly {
+                    c.haze(CGRect(x:center.x-135,y:center.y-145,width:222,height:273),0x99562e,0.48*(1-turn))
+                }
             }
             if turn<=0.42 {drawTips()}
             c.overlap(from:pt(1102,594),to:pt(1140,463))

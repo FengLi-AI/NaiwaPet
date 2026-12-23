@@ -1,10 +1,10 @@
 import Foundation
 import CoreGraphics
 
-let neckFrame=CGRect(x:684,y:345,width:420,height:182)
-let headFrame=CGRect(x:666,y:43,width:544,height:512)
+let neckFrame=CGRect(x:684,y:345,width:544,height:236)
+let headFrame=CGRect(x:630,y:28,width:612,height:532)
 let lidFrame=CGRect(x:90,y:331,width:480,height:608)
-let faceFrame=CGRect(x:698,y:267,width:288,height:216)
+let faceFrame=CGRect(x:660,y:236,width:430,height:250)
 let deckFrame=CGRect(x:218,y:555,width:736,height:416)
 let topPanel=path { p in
     p.m(117,370)
@@ -27,25 +27,10 @@ let emptyBody = path { p in
     p.c(1055,868.6,947,862.5,878,842)
     p.l(672.7,631.9);p.z()
 }
-let neck = path { p in
-    p.m(669,55);p.l(1208,55);p.l(1208,393)
-    p.l(1168,442)
-    p.c(1147,465,1135,493,1092,494)
-    p.q(1055,496,1012,459)
-    p.c(949,494,804,506,761,400.5)
-    p.q(747,396,736,385.5)
-    p.l(671,364);p.z()
-}
-private let headShadow = path { p in
-    p.m(668,50);p.l(1208,50);p.l(1208,384);p.l(1169,444)
-    p.l(1147,512);p.c(1090,543,1038,502,1000,482)
-    p.c(942,527,812,538,749,424)
-    p.l(736,385.3);p.l(669,371);p.z()
-}
 let tuckFrame=CGRect(x:370,y:363,width:944,height:608)
 struct SourceArt {
     let source:Drawing
-    let blink:CGImage
+    let turns,laughter,laughBeats,laughArc:CGImage
     let clear:CGImage
     let free:CGImage
     let deck:CGImage
@@ -57,7 +42,14 @@ struct SourceArt {
             guard x.width==1536,x.height==1024 else {throw CocoaError(.fileReadCorruptFile)}
             return x
         }
-        blink=try asset("Blink");clear=try asset("Clear");free=try asset("Free")
+        func sheet(_ name:String)throws->CGImage {
+            let image=try loadPNG(root.appendingPathComponent(name+".png"))
+            guard image.width == 1254, image.height == 1254 else {throw CocoaError(.fileReadCorruptFile)}
+            return image
+        }
+        turns=try sheet("HeadTurns");laughter=try sheet("BellyLaugh");laughBeats=try sheet("LaughBeats")
+        laughArc=try sheet("LaughArc")
+        clear=try asset("Clear");free=try asset("Free")
         deck=try asset("Deck")
         foldedArms=try asset("Folded");atEar=try asset("Ear")
         onChin=try asset("Chin");coverBoth=try asset("Cover")
@@ -108,17 +100,24 @@ struct SourceArt {
                 c.haze(CGRect(x:731,y:430,width:126,height:111),0xffdc5b,0.56)
             }
             c.overlap(from:pt(0,460),to:pt(0,503))
-        }
-    }
-    func head() -> CGImage {
-        drawScene(headFrame){c in
-            c.within(neck){ c.paint(source.portrait) }
-            // The headset and the warm under-chin shadow travel together.
-            let chin=path { p in
-                p.m(759,399);p.l(858,390);p.l(1119,410);p.l(1167,442)
-                p.q(1130,518,1090,522);p.l(803,522);p.z()
+            // The old drawing includes the bottom rim and port of the
+            // right earcup on BOTH the chest and the upper arm. Replace
+            // those pixels above the moving arm in all four head views.
+            let shoulder=path {p in
+                p.m(957,393)
+                p.c(1034,347,1108,363,1144,418)
+                p.c(1178,471,1196,507,1218,566)
+                p.l(959,573);p.l(922,491);p.z()
             }
-            c.within(chin) {c.cel(headShadow,feather:22){c.paint(source.portrait)}}
+            c.beginTransparencyLayer(auxiliaryInfo:nil)
+            c.ramp(shoulder,[ink(0xffc337),ink(0xffcc3a),ink(0xffdc56),ink(0xffdc56)],
+                   [0,0.30,0.8,1],pt(1044,398),pt(1074,557))
+            c.within(shoulder) {
+                c.haze(CGRect(x:1105,y:373,width:114,height:183),0xffec98,0.93,-26)
+            }
+            c.overlap(from:pt(954,0),to:pt(927,0))
+            c.overlap(from:pt(0,500),to:pt(0,563))
+            c.endTransparencyLayer()
         }
     }
     func cover()->CGImage {
@@ -139,11 +138,36 @@ struct SourceArt {
                 p.l(778,418);p.z()
             }
             c.within(overlap){ c.paint(free) }
+            let left=path {p in
+                p.m(992,578);p.q(976,582,932,563)
+                p.c(915,556,904,556,907,576)
+                p.c(887,567,874,582,885,599)
+                p.c(867,601,869,620,882,628)
+                p.c(873,641,886,654,917,662)
+                p.l(1012,684);p.z()
+            }
+            let right=path {p in
+                p.m(635,492);p.l(719,505);p.q(736,516,750,516)
+                p.c(758,519,762,529,755,535)
+                p.c(766,541,763,555,755,560)
+                p.q(760,578,747,584)
+                p.c(754,600,744,607,733,606)
+                p.l(660,595);p.l(628,567);p.z()
+            }
+            c.cel(left,feather:9) {
+                c.paint(free)
+                c.shadeDigits(from:pt(895,605),to:pt(995,631))
+            }
+            c.cel(right,feather:11) {
+                c.paint(free)
+                c.shadeDigits(from:pt(741,552),to:pt(647,509))
+            }
         }
     }
 }
 
 struct Expression {
+    var bearing=Bearing.desk
     var features=Features()
     var earRelease:CGFloat=0
     var look=CGPoint.zero

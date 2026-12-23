@@ -56,6 +56,30 @@ extension Desktop {
                         let hit=pet.partAt(onPanel(point))
                         require(hit==expected,"part \(point) \(width) expect \(expected) got \(hit)")
                     }
+                    for (bearing,eye,cup) in [(Bearing.desk,pt(281,307),pt(467,348)),
+                                               (.threeQuarter,pt(826,294),pt(1041,346)),
+                                               (.profile,pt(161,901),pt(367,958)),
+                                               (.front,pt(837,913),pt(1143,942))] {
+                        var s=ActionState();s.face.bearing=bearing
+                        pet.display(s)
+                        require(pet.partAt(onPanel(eye.applying(bearing.toStage))) == .head,"head hit \(bearing) at \(width)")
+                        require(pet.partAt(onPanel(cup.applying(bearing.toStage))) == .headphone,"ear hit \(bearing) at \(width)")
+                        if width == 240 {preview("angle-\(bearing)",0xeff3fb,pet)}
+                    }
+                    for cel in LaughCel.allCases {
+                        var s=ActionState()
+                        s.laugh=LaughSample(cel:cel,angle:0.01,lift:1)
+                        pet.display(s)
+                        require(pet.singleFoldPose,"extra layers at \(cel) \(width)")
+                        if width == 240 {preview("laugh-\(cel)",0xeff3fb,pet)}
+                        if cel == .doubled {
+                            require(pet.partAt(onPanel(pt(982,563))) == .headphone,"lowered ear \(width)")
+                            require(pet.partAt(onPanel(pt(786,488))) == .head,"lowered head \(width)")
+                            require(pet.partAt(onPanel(pt(654,808))) == .other,"desk masks belly \(width)")
+                        }
+                    }
+                    pet.display(ActionState())
+                    require(pet.singleFoldPose,"laugh layers remained over typing hands")
                     for amount:CGFloat in [0.08,0.45,0.72,0.888,0.900,0.909,0.91,0.92,0.96,1,0.90,0.42] {
                         var s=ActionState();s.acting.pose = .crossed
                         s.acting.progress=amount
@@ -84,6 +108,7 @@ extension Desktop {
                         require(degrees==135 ? hit != .logo:hit == .logo,"projected logo \(degrees) \(point) got \(hit)")
                     }
                 }
+                print("PASS projected headset and face in four views, twelve laugh cels and keyboard recovery")
                 print("PASS single visible arm pair through entering, laughing, recrossing and releasing at 180, 240, 300 and 360 pt")
                 print("PASS touch regions and projected lamp at 8 hinge angles and all sizes")
                 pet.display(ActionState())
@@ -264,7 +289,7 @@ extension Desktop {
                     require(t.label.stringValue.hasPrefix(near.contains(k) ? "左手":"右手"),"anatomical hand, physical code \(k)")
                 }
                 t.showActions(true)
-                require(t.scenes.count==20 && t.keys.allSatisfy{$0.isHidden},"action palette")
+                require(Set(t.scenes.map(\.actionKind))==Set(PreviewAction.allCases) && t.keys.allSatisfy{$0.isHidden},"action palette")
                 t.choosePreview(t.scenes[2])
                 require(pilot.director.preview?.action == .sing && t.scenes[2].playing,"manual singing")
                 var demo=Pilot();demo.set(.trial,at:0);demo.show(.sing,0)

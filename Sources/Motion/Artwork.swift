@@ -39,7 +39,6 @@ private let interior: CGPath = path { p in
 }
 
 final class Drawing {
-    let plate:CGImage
     let portrait:CGImage
     let paper:CGImage
     init(_ root:URL) throws {
@@ -54,26 +53,5 @@ final class Drawing {
             c.cel(interior,feather:10) {c.paint(master)}
         }
         portrait=figure
-        plate=drawScene(canvas) { c in
-            Drawing.contact(c)
-            c.paint(figure)
-        }
-    }
-    private static func contact(_ c:CGContext) {
-        // A neutral, transparent penumbra. The clear desktop underneath always shows through.
-        let support=path { p in
-            p.m(246,696);p.l(526,896);p.l(924,760)
-            p.c(1011,822,1212,725,1258,799)
-            p.c(1201,869,1005,867,893,843)
-            p.l(591,944.5);p.q(562,952,541,937)
-            p.l(246,704);p.z()
-        }
-        for (blur,offset,a) in [(CGFloat(59),CGFloat(20),CGFloat(0.19)),(24,10,0.23),(9,5,0.36)] {
-            c.scoped {
-                c.setShadow(offset:CGSize(width:0,height:-offset),blur:blur,color:ink(0x170f22,a))
-                c.fillShape(support,ink(0x281d2a))
-            }
-        }
-        c.haze(CGRect(x:798,y:810,width:464,height:93),0x351706,0.10)
     }
 }

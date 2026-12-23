@@ -11,6 +11,7 @@ struct Arrangement {
     var pose=Stance.keys
     var progress:CGFloat=0
     var chestMix:CGFloat?
+    var loweringToLaugh=false
     var accent:CGFloat=0
     var shoulder:CGFloat=0
     var angle:CGFloat=0
@@ -48,7 +49,7 @@ enum Beat:Int,CaseIterable {
         case .hum:return "扶耳哼歌"
         case .adjust:return "整理耳机"
         case .tapPad:return "轻敲掌托"
-        case .glance:return "偷偷看你"
+        case .glance:return "突然回头"
         case .yawn:return "打哈欠"
         case .nap:return "困得打盹"
         case .stretch:return "伸懒腰"
@@ -76,7 +77,7 @@ enum Beat:Int,CaseIterable {
     var duration:Double {
         switch self {
         case .hum:return 4.6
-        case .grin,.stare,.guardBelly,.powerLow,.adjust,.charging,.mute,.dizzy,.tapPad,.turnEar,.dragged:return 2.05
+        case .glance,.grin,.stare,.guardBelly,.powerLow,.adjust,.charging,.mute,.dizzy,.tapPad,.turnEar,.dragged:return 2.05
         case .laugh,.stretch,.pluggedFull,.wake,.powerCritical,.yawn,.think:return 3.05
         case .hurry:return 2.18
         case .nap:return 12.5
@@ -97,7 +98,7 @@ struct Cue {
     }
 }
 enum PreviewAction:Int, CaseIterable {
-    case music,watch,approve,giggle,laugh,doubt,surprise,holdChin,sing,drum,drag,spin,sleep,hands,head,belly,headset,light,stretch,earmuffs,wake
+    case music,watch,approve,giggle,laugh,doubt,surprise,holdChin,sing,drum,drag,spin,sleep,hands,head,belly,headset,light,stretch,earmuffs,wake,glance,stare,yawn
     var beat:Beat? {
         switch self {
         case .music,.watch:return nil
@@ -107,6 +108,9 @@ enum PreviewAction:Int, CaseIterable {
         case .doubt:return .doubt
         case .surprise:return .surprise
         case .holdChin:return .think
+        case .glance:return .glance
+        case .stare:return .stare
+        case .yawn:return .yawn
         case .sing:return .hum
         case .drum:return .hurry
         case .drag:return .dragged
@@ -140,6 +144,7 @@ struct PreviewRun {
 }
 
 struct ActionState {
+    var laugh:LaughSample?=nil
     var far=Reach(side:.far)
     var near=Reach(side:.near)
     var face=Expression()
