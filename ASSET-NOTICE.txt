@@ -1,0 +1,24 @@
+奶蛙桌宠 · 素材与标志说明
+
+本项目的源代码、构建脚本和技术文档采用 MIT 许可证，见 LICENSE。
+
+角色「奶蛙」的视觉形象、原画、分层素材、图标、演示图片与视频、
+从这些素材生成的动作缓存，以及画面中的第三方标志均不适用 MIT 许可证。
+这个范围包括 Assets 目录、文档插图、发布附件和安装包中的对应资源。
+
+这些素材随项目一起提供，用于展示、构建和使用桌宠。代码许可不包含
+对角色形象、图像、视频、商标或标志的单独再授权。如需另作他用，
+请确认相关权利或替换为你有权使用的素材。
+
+Apple、Apple 标志及其他第三方品牌归各自权利人所有。
+本项目独立开发，与 Apple 或其他品牌没有隶属、赞助或官方合作关系。
+
+NaiwaPet · Asset and trademark notice
+
+The MIT license covers the code, build scripts and technical documentation.
+It excludes character artwork, layers, icons, visual previews, videos,
+derived animation caches and third-party logos, including those embedded in
+release builds. The project includes these materials to demonstrate, build
+and run the app. No separate license to those materials or trademarks is
+granted under the MIT license. Check the applicable rights before other use.
+Third-party marks belong to their respective owners. No endorsement is implied.

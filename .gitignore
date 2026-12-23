@@ -1,0 +1,18 @@
+# Generated locally
+/.build/
+/dist/
+.DS_Store
+._*
+*.xcuserstate
+xcuserdata/
+*.dSYM/
+*.o
+
+# Signing material and local environment
+.env
+.env.*
+*.p12
+*.p8
+*.provisionprofile
+*.mobileprovision
+*.keychain*
