@@ -81,8 +81,8 @@ struct Reach:Equatable {
             let d=pt(v.x*0.27,v.y*0.11)
             let u=pointLerp(pt(46,-63).rotated(angle,around:.zero),pt(-108,-5),tucked)
             let l=pointLerp(pt(50,-89).rotated(angle,around:.zero),pt(-33,-4),tucked)
-            return Span(upper:StrokeEdge(a,a+u,pointLerp(pt(566,438)+d,pt(626,443),tucked),pt(737,386)),
-                        lower:StrokeEdge(b,b+l,pointLerp(pt(718,576)+d,pt(723,470),tucked),pt(759,457)))
+            return Span(upper:StrokeEdge(a,a+u,pointLerp(pt(578,432)+d,pt(626,443),tucked),pt(744,384)),
+                        lower:StrokeEdge(b,b+l,pointLerp(pt(714,604)+d,pt(723,470),tucked),pt(772,435)))
         }
     }
     func withdrawing(_ raw:CGFloat) -> Reach {

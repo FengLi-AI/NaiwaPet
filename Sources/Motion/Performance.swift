@@ -104,11 +104,17 @@ extension Director {
                 f.features.smile=w*(0.19+0.44*rebound)
                 accent=0.84*pulse(s,at:0.29,width:0.59)
             case .grin:
-                let chuckle=pow(abs(sin(s*8)),3)
-                f.shut=max(f.shut,w);f.features.squint=w
-                f.features.smile=0.86*w;f.features.blush=w
-                f.features.gap=0.13*chuckle*w
-                duck(0.40*chuckle*w);accent=chuckle*w
+                // One corner gives it away before the cheeks push the eyes shut.
+                let first=pulse(s,at:0.32,width:0.42),second=pulse(s,at:0.78,width:0.55)
+                let chuckle=first+0.84*second
+                let cheeks=w*ease((s-0.13)/0.21)
+                f.features.crooked=0.32*pulse(s,at:0,width:0.45)
+                f.features.smile=w*(0.55+0.41*chuckle)
+                f.features.squint=cheeks;f.features.blush=cheeks*0.85
+                f.features.gap=0.16*chuckle
+                f.shut=max(f.shut,cheeks)
+                duck(0.55*chuckle-0.14*cheeks)
+                accent=pulse(s,at:0.40,width:0.42)+0.84*pulse(s,at:0.86,width:0.55)
             case .laugh:
                 if useHands {goal = .belly}
                 // Keep the hands on the chest. The full-body cel only
@@ -119,15 +125,34 @@ extension Director {
                 f.features.smile=0.72*w*release
                 f.features.blush=w*release
                 duck(-0.45*w+0.79*release*w)
-            case .doubt,.stare:
-                let glare=cue.beat == .stare
-                if glare && s>0.26 && s<1.71 {f.bearing = .front}
-                look(glare ? 0.06:0.97,glare ? -0.04:0.45,w)
-                f.features.heavy=w*(glare ? 0.76:1.0)
-                f.features.stern = (glare ? 0.24:-0.12)*w
-                f.features.smile = -0.21*w;f.features.crooked=0.38*w
-                f.nod+=w*(glare ? 0.009:0.052)
-                f.x+=10*w;f.y-=w*5
+            case .doubt:
+                let sideways=ease(s/0.14)*ease((cue.ageEnd-t)/0.29)
+                let lids=w*ease((s-0.11)/0.20)
+                let corner=w*ease((s-0.41)/0.29)
+                look(0.97,0.15-0.48*corner,sideways)
+                f.features.heavy=0.83*lids
+                f.features.lidBias = -0.12*lids
+                f.features.stern = -0.11*lids
+                f.features.smile = -0.35*lids;f.features.crooked=0.67*corner
+                f.nod+=0.046*lids;f.x+=9*lids;f.y-=4*lids
+            case .stare:
+                let turn=ease((s-0.15)/0.32)*ease((cue.ageEnd-t-0.04)/0.34)
+                let pause=ease((s-0.58)/0.24)*ease((1.79-s)/0.23)
+                let corner=pulse(s,at:0.86,width:0.83)
+                switch s {
+                case 0.23..<0.32,1.76..<1.86: f.bearing = .toward
+                case 0.32..<0.42,1.66..<1.76: f.bearing = .half
+                case 0.42..<1.66: f.bearing = .front
+                default:break
+                }
+                look(0.79*(1-turn),-0.69+0.67*turn,clamp(2.2*w))
+                f.features.heavy=0.77*pause
+                f.features.lidBias=0.094*pause
+                f.features.stern=0.09*pause
+                f.features.smile = -0.14*pause;f.features.crooked=0.28*corner
+                f.nod+=0.017*corner;f.x+=turn*5;f.y-=turn*6
+                duck(0.31*pulse(s,at:1.61,width:0.37))
+                shoulderDrop=2.4*pulse(s,at:1.70,width:0.34)
             case .surprise,.charging:
                 let up=pulse(s,at:0,width:0.64)
                 f.y-=12*up;f.nod+=w*0.045
@@ -138,22 +163,33 @@ extension Director {
                 if useHands {goal = .chin}
                 let pondering=ease((s-0.28)/0.32)*(1-ease((s-2.12)/0.095))
                 let aha=ease((s-2.13)/0.08)*(1-ease((s-2.64)/0.26))
-                let side=sin((s-0.32)*3.8)
-                look(0.29+0.55*side*pondering,0.36*pondering-0.71*aha,w)
-                f.features.heavy=0.82*pondering
-                f.features.stern=0.64*pondering
+                let side=0.80-1.35*ease((s-1.26)/0.21)
+                let settle=ease((s-0.46)/0.42)*(1-ease((s-2.04)/0.22))
+                look(0.22+0.74*side*pondering,-0.42*pondering-0.71*aha,w)
+                f.features.heavy=0.77*pondering
+                f.features.lidBias=0.075*settle
+                f.features.stern = -0.08*settle
                 f.features.startled=aha
                 f.shut=max(f.shut,pulse(s,at:1.28,width:0.21))
-                duck(0.77*pondering-0.46*aha)
-                f.nod+=0.034*side*pondering;f.x+=6*side*pondering
-                f.features.crooked=0.28*pondering
+                duck(0.77*settle-0.46*aha)
+                f.nod+=0.036*settle;f.x+=7*settle
+                f.features.crooked=0.22*settle;f.features.smile = -0.16*settle
+                f.features.purse=0.56*aha;f.features.gap=0.22*aha
             case .hum:
                 if useHands {goal = .headphone}
-                let note=pow(0.5+0.5*cos(7.28*s),1.4)
-                f.shut=max(f.shut,w)
-                f.features.purse=0.94*w;f.features.smile=w*0.20
-                f.features.gap=(0.14+0.47*note)*w;f.features.blush=w*0.55
-                duck(w*0.76*(note-0.34));accent=w*note
+                // Let the notes breathe. The jaw leads the nod, then the arm follows.
+                func notes(_ t:Double)->CGFloat {
+                    pulse(t,at:0.18,width:0.78)+0.67*pulse(t,at:0.90,width:0.54)
+                        + pulse(t,at:1.52,width:1.06)+0.66*pulse(t,at:2.79,width:0.56)
+                        + 0.92*pulse(t,at:3.31,width:1.04)
+                }
+                let note=notes(s),singing=ease((s-0.14)/0.26)*w
+                f.shut=max(f.shut,singing)
+                f.features.purse=singing*(0.66+0.30*note)
+                f.features.smile=singing*(0.42-0.24*note)
+                f.features.gap=0.59*note*w;f.features.blush=singing*0.47
+                duck(w*0.8*(notes(s-0.10)-0.31))
+                f.nod+=w*0.019*sin(3.2*s);accent=w*notes(s-0.18)
             case .adjust,.turnEar,.mute,.wake:
                 if useHands {goal = .headphone}
                 let release=pulse(s,at:0.40,width:cue.beat == .wake ? 1.94:1.33)
@@ -178,27 +214,32 @@ extension Director {
             case .brush:
                 look(0.17,-0.24-0.70*ease(s/0.34),w);duck(-0.23*w)
             case .glance:
-                // Lead with the eyes, hold an unambiguous one-eyed profile,
-                // then catch the viewer looking back before returning to work.
+                // Follow the pointer with the eyes, check the side, then catch
+                // the viewer. Keep even the shortest drawn pose visible at 16 Hz.
                 switch s {
-                case 0.18..<0.26,0.92..<1.01: f.bearing = .threeQuarter
-                case 0.26..<0.92: f.bearing = .profile
-                case 1.11..<1.78: f.bearing = .front
-                default: break
+                case 0.16..<0.26,0.79..<0.88: f.bearing = .threeQuarter
+                case 0.26..<0.79: f.bearing = .profile
+                case 0.97..<1.06,1.77..<1.86: f.bearing = .toward
+                case 1.06..<1.15,1.68..<1.77: f.bearing = .half
+                case 1.15..<1.68: f.bearing = .front
+                default:break
                 }
-                let left=ease(s/0.13)*(1-ease((s-0.80)/0.20))
-                let faceViewer=ease((s-0.96)/0.18)*(1-ease((s-1.7)/0.23))
-                look(-0.90*left+0.70*pulse(s,at:0.87,width:0.34),-0.54*left-0.13*faceViewer,clamp(w*2.5))
-                f.shut=0
-                f.features.startled=0.64*faceViewer
-                f.x-=left*8;f.x+=faceViewer*5
-                f.y-=left*6+faceViewer*4
-                f.nod+=0.032*pulse(s,at:0.88,width:0.37)
+                let left=ease(s/0.13)*(1-ease((s-0.66)/0.18))
+                let toSide=ease((s-0.08)/0.24)*ease((0.94-s)/0.23)
+                let toViewer=ease((s-0.89)/0.31)*ease((1.92-s)/0.31)
+                look(-0.92*left+0.87*pulse(s,at:0.69,width:0.43),-0.58*left-0.11*toViewer,clamp(w*2.5))
+                f.shut=0.69*pulse(s,at:0.83,width:0.18)
+                f.features.startled=0.64*toViewer
+                f.features.purse=0.23*toViewer
+                f.features.gap=0.13*pulse(s,at:1.18,width:0.48)
+                f.x+=5*toViewer-6*toSide;f.y-=5*toSide+6*toViewer
+                f.nod+=0.019*toSide+0.023*pulse(s,at:0.81,width:0.34)
+                shoulderDrop=2.6*pulse(s,at:0.23,width:0.42)+3.1*pulse(s,at:0.98,width:0.52)
             case .delete:
                 look(0.95,-0.95,w)
                 f.nod+=0.06*w;f.x+=6*w
-                f.features.heavy=0.64*w
-                f.features.crooked=w;f.features.smile = -0.6*w
+                f.features.heavy=0.64*w;f.features.lidBias = -0.16*w
+                f.features.crooked=0.84*w;f.features.smile = -0.55*w
             case .yawn:
                 f.shut=max(f.shut,w)
                 duck(-0.74*w);f.features.purse=w*0.87;f.features.gap=w*arc
@@ -239,19 +280,37 @@ extension Director {
             case .nap,.hurry,.dragged:break
             }
         }
+        if running==nil && !dragged && !inBed && lastInteraction==lastKey {
+            // A small release after Return. The wrist still lands on the key.
+            let done=pulse(t-lastReturn,at:0.09,width:0.66)
+            if done>0 && !finishBurst {
+                f.features.smile=mix(f.features.smile,0.47,done)
+                f.features.purse*=1-done
+                f.features.lidBias=0.05*done
+                duck(-0.26*done)
+                attention=max(attention,done)
+            }
+        }
         let fastPreview=beat == .hurry
         if (typing && !dragged) || fastPreview {
             let effort=fastPreview ? strength:(finishBurst ? ease((t-burst)/0.20)*ease((2.18-t+burst)/0.24)*ease((pauseLimit-t+lastKey)/0.16):0)
             let focus=fastPreview ? strength:clamp((CGFloat(inputTimes.count)-6)/12)*ease((0.46-t+lastKey)/0.25)
-            f.features.heavy=max(f.features.heavy,0.71*effort)
-            f.features.stern=effort
-            f.features.smile = -0.98*effort
             let age=fastPreview ? elapsed:t-burst
-            f.features.grit=effort*ease((age-0.21)/0.26)
-            f.features.blush=0.68*effort
-            f.nod-=effort*0.038
-            f.x-=effort*9
-            f.features.crooked=0.12*effort
+            let strain=effort*ease((age-0.07)/0.17)
+            let jaw=strain*ease((age-0.32)/0.25)
+            let clampDown=1-0.47*pulse(age,at:1.05,width:0.34)
+            if strain>0 {
+                f.features.heavy=max(f.features.heavy,0.67*strain)
+                f.features.stern=strain
+                f.features.lidBias=mix(f.features.lidBias,0.043,strain)
+                f.features.smile=mix(f.features.smile,-0.82,strain)
+                f.features.purse*=1-strain
+                f.features.grit=jaw*clampDown
+                f.features.blush=0.74*jaw
+                f.nod-=strain*0.038
+                f.x-=strain*9
+                f.features.crooked=mix(f.features.crooked,0.17,strain)
+            }
             f.x-=focus*9;f.y+=focus*6
             if t-wasInterrupted<1.1 {look(0.8,-0.67,pulse(t-wasInterrupted,at:0.08,width:0.82)*0.58)}
             if effort>0.01 || t-lastReturn<0.24 {
@@ -312,7 +371,7 @@ extension Director {
             f.look=pointLerp(before.look,f.look,a)
             f.y=mix(before.y,f.y,a);f.x=mix(before.x,f.x,a)
             f.nod=mix(before.nod,f.nod,a);f.shut=mix(before.shut,f.shut,a)
-            for key in [\Features.heavy,\.stern,\.startled,\.blush,\.gap,\.smile,\.purse,\.crooked,\.squint,\.grit] {
+            for key in [\Features.heavy,\.stern,\.startled,\.blush,\.gap,\.smile,\.purse,\.crooked,\.squint,\.grit,\.lidBias] {
                 f.features[keyPath:key]=mix(before.features[keyPath:key],f.features[keyPath:key],a)
             }
         }

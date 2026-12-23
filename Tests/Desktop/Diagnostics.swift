@@ -56,10 +56,12 @@ extension Desktop {
                         let hit=pet.partAt(onPanel(point))
                         require(hit==expected,"part \(point) \(width) expect \(expected) got \(hit)")
                     }
-                    for (bearing,eye,cup) in [(Bearing.desk,pt(281,307),pt(467,348)),
-                                               (.threeQuarter,pt(826,294),pt(1041,346)),
-                                               (.profile,pt(161,901),pt(367,958)),
-                                               (.front,pt(837,913),pt(1143,942))] {
+                    for (bearing,eye,cup) in [(Bearing.desk,pt(907,358),pt(1096,380)),
+                                               (.threeQuarter,pt(190,316),pt(418,350)),
+                                               (.profile,pt(137,905),pt(342,949)),
+                                               (.toward,pt(294,937),pt(474,952)),
+                                               (.half,pt(332,304),pt(480,328)),
+                                               (.front,pt(841,928),pt(1134,943))] {
                         var s=ActionState();s.face.bearing=bearing
                         pet.display(s)
                         require(pet.partAt(onPanel(eye.applying(bearing.toStage))) == .head,"head hit \(bearing) at \(width)")
@@ -108,7 +110,7 @@ extension Desktop {
                         require(degrees==135 ? hit != .logo:hit == .logo,"projected logo \(degrees) \(point) got \(hit)")
                     }
                 }
-                print("PASS projected headset and face in four views, twelve laugh cels and keyboard recovery")
+                print("PASS projected headset and face in six views, twelve laugh cels and keyboard recovery")
                 print("PASS single visible arm pair through entering, laughing, recrossing and releasing at 180, 240, 300 and 360 pt")
                 print("PASS touch regions and projected lamp at 8 hinge angles and all sizes")
                 pet.display(ActionState())

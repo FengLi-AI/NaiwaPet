@@ -121,7 +121,12 @@ struct GestureBank {
                 c.overlap(from:pt(0,y-42),to:pt(0,y-6))
             }
         }
-        ear=Hold(lowerArm(art.atEar,earUnder),top(art.atEar,liftedHand,569))
+        let forearmAtEar=lowerArm(art.atEar,earUnder) {c in
+            // Keep the baked-in background behind this wrist inside the
+            // silhouette as the whole arm follows the lifted ear pad.
+            c.overlap(from:pt(1150,514),to:pt(1173,502))
+        }
+        ear=Hold(forearmAtEar,top(art.atEar,liftedHand,569))
         let nearElbow=path {p in
             p.m(783,445);p.l(985,429);p.l(1137,492)
             p.l(1141,618);p.l(1044,760);p.l(917,782)
@@ -152,8 +157,9 @@ struct GestureBank {
         }
         let farContact=path {p in
             p.m(656,360);p.l(657,311);p.c(669,282,680,269,689,274)
-            p.c(697,279,684,301,686,312);p.c(688,343,701,354,713,371)
-            p.l(679,389);p.z()
+            p.c(697,279,685,302,686,312)
+            p.c(689,338,703,366,719.7,378.8)
+            p.q(719,391,713.1,414);p.l(655,411);p.z()
         }
         let nearContact=path {p in
             p.m(1013,564);p.c(1038,493,1074,468,1096,438)
@@ -173,7 +179,7 @@ struct GestureBank {
             }
         },drawScene(holdBox){c in
             c.paint(top(cover,nearContact,564),holdBox)
-            c.cel(farContact,feather:3.5){c.paint(cover)}
+            c.cel(farContact,feather:1.7){c.paint(cover)}
             c.shadeDigits(from:pt(0,300),to:pt(0,375))
         })
     }
@@ -316,11 +322,11 @@ extension Theatre {
             if fold.resting==0 {
                 limb(a,movement.pose.raisesFar ? k:0);limb(b,k)
             } else {c.paint(folding(a,b,amount:fold.resting),tuckFrame)}
-            func hold(_ part:CGImage?,_ front:Bool=false){
+            let offset=movement.celOffset(state.face)
+            func hold(_ part:CGImage?){
                 guard k>0,let im=part else{return}
                 c.scoped {
                     c.setAlpha(k)
-                    let offset=movement.celOffset(state.face,front)
                     c.translateBy(x:offset.x,y:offset.y)
                     c.paint(im,holdBox)
                 }
@@ -336,19 +342,25 @@ extension Theatre {
                 if face.earRelease>0.002 {c.paint(cheek,cupRect);c.concatenate(face.unseat);c.paint(earPiece,cupRect)}
             }
             upperPalm(c,b,movement)
-            hold(h.above,true)
+            hold(h.above)
             lidPanel(c,fold,light:logo ? state.light:0)
         }
     }
 }
 extension Arrangement {
-    func celOffset(_ f:Expression,_ front:Bool)->CGPoint {
+    func celOffset(_ f:Expression)->CGPoint {
         switch pose {
-        case .headphone,.bothEars,.chin:
+        case .bothEars:
+            // Both elbows brace against the body while the head tips between them.
+            return pt(0,clamp(0.33*f.y,-3,3))
+        case .headphone,.chin:
             let anchor=pose == .chin ? pt(910,442):pt(1128,442)
             let shift=anchor.rotated(f.nod,around:pt(962,469))-anchor+pt(f.x,f.y)
-            let bias=pose == .chin ? 0:1
-            return (shift*(front ? 0.82:0.43))+pt(CGFloat(bias)*(accent*(front ? 5:2)+f.earRelease*(front ? 20:5)),0)
+            // One motion for both sides of the same wrist. The head is
+            // between these two cels in the stack, but the palm and elbow
+            // must meet at the same point even with the ear cup fully open.
+            let travel:CGFloat=pose == .chin ? 0:accent*4+f.earRelease*17
+            return shift*0.79+pt(travel,0)
         case .belly:return pt(1.4*accent,3*accent)
         case .crossed:return pt(0,2.1*accent)
         default:return .zero
@@ -432,7 +444,7 @@ extension Theatre {
             StrokeEdge(e+pt(52,44),e+pt(87,12),pt(743,473),pt(769,442)),
             upperCap:pt(-39,45),lowerCap:unit*82,underPalm:wrist-unit*22)
         let upper=contours.upper,surface=contours.surface
-        c.paint(farRoot,collarBox)
+        c.within(upper){c.paint(farRoot,collarBox)}
         c.ramp(upper,[ink(0xfffecb),ink(0xffdf5b),ink(0xffc326),ink(0xc68212),ink(0xa66109)],[0,0.25,0.58,0.9,1],pt(644,413),pt(733,521))
         c.within(upper) {
             c.haze(CGRect(x:wrist.x-58,y:wrist.y-37,width:206,height:222),0x603400,0.35,18)

@@ -79,6 +79,7 @@ struct Pilot {
     var intent=VideoPointer()
     var previewTyping=false
     var readyForInput:Bool {angle>=72 && targetAngle>=72}
+    private var concentration:CGFloat=0
     var gazeTarget=CGPoint.zero
     var gaze=CGPoint.zero
     var padAim=CGPoint.zero
@@ -213,7 +214,22 @@ struct Pilot {
         let drowse=ease((61-angle)/16)
         let breath=sin(t*1.66)+0.19*sin(t*3.32)
         let down = 2.3*breath+3.0*force+shut*1.4+6.5*drowse
-        return Expression(look:gaze,shut:max(drowse,shut),y:down,x:2*gaze.x+0.8*breath,nod:gaze.x*0.011+0.0048*breath-0.012*force-0.057*drowse)
+        var f=Expression(look:gaze,shut:max(drowse,shut),y:down,x:2*gaze.x+0.8*breath,
+                         nod:gaze.x*0.011+0.0048*breath-0.012*force-0.057*drowse)
+        // Concentrate for a phrase rather than twitching an eyelid on each key.
+        if angle<72 || director.current != nil || director.previewing || director.inBed || director.dragged {
+            concentration=0
+        } else {
+            let active=t-lastHit<0.26
+            concentration=mix(concentration,active ? 1:0,1-exp(-dt*(active ? 8:5.8)))
+            if concentration<0.003 {concentration=0}
+            if concentration>0.997 {concentration=1}
+            f.features.heavy=0.19*concentration
+            f.features.purse=0.16*concentration
+            f.features.smile = -0.12*concentration
+            f.nod-=0.011*concentration
+        }
+        return f
     }
     mutating func step(_ t:Double) -> ActionState {
         let dt=max(0.0005,min(0.075,t-previous))

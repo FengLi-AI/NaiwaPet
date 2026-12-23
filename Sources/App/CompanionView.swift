@@ -321,12 +321,12 @@ final class CompanionView:NSView {
             holdBehind.contents=pose.below
             holdFront.contents=pose.above
         }
+        let heldOffset=movement.celOffset(state.face)
         for hold in [holdBehind,holdFront] {
             hold.isHidden=peak<=0 || hold.contents==nil
             if !hold.isHidden {
                 hold.opacity=Float(peak)
-                let pos=movement.celOffset(state.face,hold===holdFront)
-                hold.setAffineTransform(CGAffineTransform(translationX:pos.x,y:-pos.y))
+                hold.setAffineTransform(CGAffineTransform(translationX:heldOffset.x,y:-heldOffset.y))
             }
         }
         upperPalm.isHidden = !movement.showsNearHand || resting>0

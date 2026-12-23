@@ -12,19 +12,22 @@ import CoreGraphics
             pilot.nextBlink=100;pilot.nextLook=100
             return pilot
         }
-        let turns:[Bearing]=[.desk,.threeQuarter,.profile,.threeQuarter,.desk,.front,.desk]
+        let stare:[Bearing]=[.desk,.toward,.half,.front,.half,.toward,.desk]
+        let turns:[Bearing]=[.desk,.threeQuarter,.profile,.threeQuarter]+stare
         let sequence:[LaughCel]=[.hold,.grin,.open,.leanBack,.back,.leanBack,.open,.leanForward,
                                   .forward,.low,.deep,.doubled,.deep,.low,.forward,.leanForward,
                                   .open,.leanBack,.back,.leanBack,.open,.leanForward,.exhale,.recover]
         for fps in [16,24,30,48,60] {
-            var a=live(),b=live()
-            a.show(.glance,0);b.show(.laugh,0)
-            var bearings=[Bearing](),samples=[LaughCel]()
+            var a=live(),b=live(),c=live()
+            a.show(.glance,0);b.show(.laugh,0);c.show(.stare,0)
+            var bearings=[Bearing](),facing=[Bearing](),samples=[LaughCel]()
             for i in 0...5*fps {
                 let t=Double(i)/Double(fps)
                 let aState=a.step(t),bState=b.step(t)
                 let heading=aState.face.bearing
                 if bearings.last != heading {bearings.append(heading)}
+                let glare=c.step(t).face.bearing
+                if facing.last != glare {facing.append(glare)}
                 if let cel=bState.laugh?.cel {
                     check(bState.acting.peak==1 && bState.acting.pose == .belly,"competing arm layers")
                     if samples.last != cel {samples.append(cel)}
@@ -32,9 +35,10 @@ import CoreGraphics
                 if t>4.2 {check(bState.laugh == nil,"laugh did not release")}
             }
             check(bearings==turns,"turn cadence at \(fps) fps \(bearings)")
+            check(facing==stare,"stare cadence at \(fps) fps \(facing)")
             check(samples==sequence,"laugh cadence at \(fps) fps \(samples)")
         }
-        print("PASS head turns, twelve seated drawings and two laugh peaks at 16–60 fps")
+        print("PASS glance and stare via six bearings, twelve seated drawings and two laugh peaks at 16–60 fps")
         var count=0
         for action in [PreviewAction.glance,.laugh,.holdChin,.stare] {
             var origin=live()
@@ -101,7 +105,87 @@ import CoreGraphics
         let narrow=think.step(11.92),awake=think.step(13.41)
         check(narrow.face.features.heavy>0.74 && awake.face.features.startled>0.9,"think timing")
         print("PASS hover, cooldown, cancellation, media, slow blink and thinking pause")
-        let rig=Theatre(try SourceArt(URL(fileURLWithPath:"Assets",isDirectory:true)))
+        func moment(_ action:PreviewAction,_ elapsed:Double)->Expression {
+            var p=live()
+            p.show(action,0)
+            let t=p.director.preview!.cue!.started+elapsed
+            for tick in 0...Int(t*60) { _=p.step(Double(tick)/60) }
+            return p.step(t).face
+        }
+        let lead=moment(.glance,0.13),settle=moment(.stare,0.54),hold=moment(.stare,1.05)
+        check(lead.bearing == .desk && lead.look.x < -0.7,"eyes should lead the turn")
+        check(settle.bearing == .front && settle.features.heavy<0.05 &&
+            hold.bearing == .front && hold.features.heavy>0.7 && hold.features.lidBias>0.08,"stare timing")
+        let press=moment(.drum,0.31).features,clench=moment(.drum,0.76).features
+        check(press.stern>0.9 && press.grit==0 && clench.grit>0.9,"effort should precede teeth")
+        let suspicion=moment(.doubt,0.36).features,sneer=moment(.doubt,0.85).features
+        check(suspicion.heavy>0.8 && suspicion.crooked==0 && sneer.crooked>0.6,"delayed mouth corner")
+        check(moment(.sing,0.50).features.gap>0.52 && moment(.sing,2.68).features.gap<0.03,"breath between notes")
+        var normal=live()
+        for tick in 0...60 {
+            let t=Double(tick)/60
+            if tick%12==0 {normal.tap(.qw,t)}
+            _=normal.step(t)
+        }
+        let focused=normal.step(1.05).face.features
+        check(focused.heavy>0.15 && focused.heavy<0.25 && focused.grit==0,"normal typing expression")
+        normal.tap(.enter,1.12)
+        for tick in 0...24 {_=normal.step(1.12+Double(tick)/60)}
+        check(normal.step(1.53).face.features.smile>0.32,"missing Return release")
+        for tick in 0...90 {_=normal.step(1.55+Double(tick)/60)}
+        check(normal.step(3.1).face.features==Features(),"ordinary expression failed to settle")
+        for i in 0..<3 {let t=3.2+0.26*Double(i);normal.tap(.erase,t);_=normal.step(t)}
+        let erase=normal.step(3.96).face.features
+        check(erase.crooked>0.70 && erase.smile < -0.44,"typing masked delete expression")
+        print("PASS gaze, delayed lids, clench, breath, concentration, Return and repeated delete")
+
+        let art=try SourceArt(URL(fileURLWithPath:"Assets",isDirectory:true))
+        let rig=Theatre(art)
+        // Compare only the painted joints. The eyes, mouth, arm movement
+        // and keyboard are intentionally different from the original.
+        func difference(_ a:CGImage,_ b:CGImage)->Double {
+            let first=a.dataProvider!.data!,second=b.dataProvider!.data!
+            let pa=CFDataGetBytePtr(first)!,pb=CFDataGetBytePtr(second)!
+            var delta=0
+            for y in 0..<a.height {
+                for x in 0..<a.width {
+                    for channel in 0..<3 {
+                        let av=Int(pa[y*a.bytesPerRow+4*x+channel])
+                        let bv=Int(pb[y*b.bytesPerRow+4*x+channel])
+                        delta+=abs(av-bv)
+                    }
+                }
+            }
+            return Double(delta)/Double(a.width*a.height*3)
+        }
+        let joints:[(String,CGRect,Double)]=[
+            ("far shoulder",CGRect(x:698,y:413,width:50,height:51),7),
+            ("chin",CGRect(x:800,y:443,width:160,height:65),6),
+            ("ear contact",CGRect(x:1040,y:449,width:90,height:56),5),
+            ("near shoulder",CGRect(x:986,y:514,width:190,height:43),8)
+        ]
+        for (name,rect,limit) in joints {
+            let painted=drawScene(rect){$0.paint(art.source.portrait)}
+            let idle=drawScene(rect){rig.perform($0,ActionState())}
+            let error=difference(painted,idle)
+            check(error<limit,"\(name) drifted from the original, mean RGB difference \(error)")
+        }
+        // A lifted cup exposes the skin where the original silver pad was.
+        // In particular, check the thin crescent next to its upper rim.
+        for amount:CGFloat in [0.75,0.9,1] {
+            var s=ActionState()
+            s.face.earRelease=amount
+            s.acting.pose = .headphone;s.acting.progress=1
+            let rim=drawScene(CGRect(x:1047,y:293,width:5,height:3)){rig.perform($0,s)}
+            let data=rim.dataProvider!.data!,bytes=CFDataGetBytePtr(data)!
+            for y in 0..<rim.height {
+                for x in 0..<rim.width {
+                    let p=bytes+y*rim.bytesPerRow+4*x
+                    check(Int(p[2])-Int(p[0])>80 && p[3]>250,"stationary ear rim at \(amount)")
+                }
+            }
+        }
+        print("PASS original neckline, ear contact, lifted cup and both shoulders")
         var keyboard:Data?
         for cel in LaughCel.allCases {
             let r=cel.placement
@@ -114,6 +198,8 @@ import CoreGraphics
             if let previous=keyboard {check(previous==pixels,"keyboard moved in \(cel)")}
             keyboard=pixels
         }
+        let tips:[Bearing:CGPoint]=[.desk:pt(817,426),.threeQuarter:pt(762,398),.profile:pt(714,388),
+                                     .toward:pt(849,406),.half:pt(877,414),.front:pt(936,399)]
         for turn in Bearing.allCases {
             var open=Expression();open.bearing=turn
             var closed=open;closed.shut=1
@@ -132,9 +218,28 @@ import CoreGraphics
                 }
                 return count
             }
+            var narrowed=open;narrowed.features.heavy=0.79
             let on=irisCount(open),off=irisCount(closed)
+            let middle=irisCount(narrowed)
+            check(middle>30 && middle<on*2/3,"lids aren't narrowing \(turn) \(middle)/\(on)")
+            let tip=tips[turn]!
+            let skin=drawScene(CGRect(x:tip.x-55,y:tip.y-14,width:110,height:28)){
+                $0.paint(rig.heads[turn.rawValue],headFrame)
+            }
+            let pixels=skin.dataProvider!.data!,start=CFDataGetBytePtr(pixels)!
+            for y in 0..<skin.height {
+                for x in 0..<skin.width {
+                    let p=start+y*skin.bytesPerRow+x*4
+                    if p[3]>245 {check(p[1]>91,"old lip showing in \(turn) at \(x),\(y)")}
+                }
+            }
+            let lip=CGRect(x:tip.x-24,y:tip.y-14,width:48,height:30)
+            var parted=open;parted.features.purse=0.72;parted.features.gap=0.68
+            let rest=drawScene(lip){rig.eyes.paint($0,open)}
+            let hum=drawScene(lip){rig.eyes.paint($0,parted)}
+            check(difference(rest,hum)>3,"missing mobile lip at \(turn)")
             check(on>900 && off<16,"iris mask \(turn) \(on)/\(off)")
         }
-        print("PASS stable seated edge, fixed keyboard and eyelid masks at all four angles")
+        print("PASS stable seat, fixed keyboard, eyelids and lips at all six angles")
     }
 }

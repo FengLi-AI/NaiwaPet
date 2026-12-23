@@ -100,7 +100,7 @@ extension CGContext {
             within(p,paint)
             setLineJoin(.round)
             setBlendMode(.destinationOut)
-            let n=12
+            let n=max(12,min(60,Int(w.rounded(.up))))
             for i in (1...n).reversed() {
                 let u=CGFloat(i)/CGFloat(n)
                 setLineWidth(w*2*u)

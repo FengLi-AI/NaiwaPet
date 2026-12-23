@@ -21,7 +21,7 @@ mkdir -p "$staged/Contents/"{Resources,MacOS}
 cp -R "$product/Contents/Resources/." "$staged/Contents/Resources/"
 plist="$staged/Contents/Info.plist"
 cp "$info" "$plist"
-/usr/bin/plutil -replace CFBundleIdentifier -string "$identifier.Preview" "$plist"
+/usr/bin/plutil -replace CFBundleIdentifier -string "$identifier.Preview.Natural" "$plist"
 /usr/bin/plutil -replace CFBundleExecutable -string "$binary" "$plist"
 /usr/bin/plutil -replace CFBundleName -string "$name" "$plist"
 /usr/bin/plutil -replace CFBundleDisplayName -string "$name" "$plist"
@@ -33,7 +33,7 @@ done
 /usr/bin/codesign --verify --strict --deep "$staged"
 if [[ -e "$viewer" ]]; then
     [[ ! -L "$viewer" && -f "$viewer/Contents/Info.plist" &&
-       "$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$viewer/Contents/Info.plist")" == "$identifier.Preview" ]] \
+       "$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$viewer/Contents/Info.plist")" == "$identifier.Preview.Natural" ]] \
         || { echo "已有其他文件占用 $viewer，停止替换。" >&2; exit 1; }
     mv "$viewer" "$stage/previous.app"
 fi

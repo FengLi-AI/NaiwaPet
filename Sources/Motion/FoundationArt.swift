@@ -30,7 +30,7 @@ let emptyBody = path { p in
 let tuckFrame=CGRect(x:370,y:363,width:944,height:608)
 struct SourceArt {
     let source:Drawing
-    let turns,laughter,laughBeats,laughArc:CGImage
+    let shoulders,arc,laughter,laughBeats,laughArc:CGImage
     let clear:CGImage
     let free:CGImage
     let deck:CGImage
@@ -47,7 +47,8 @@ struct SourceArt {
             guard image.width == 1254, image.height == 1254 else {throw CocoaError(.fileReadCorruptFile)}
             return image
         }
-        turns=try sheet("HeadTurns");laughter=try sheet("BellyLaugh");laughBeats=try sheet("LaughBeats")
+        shoulders=try sheet("TurnShoulders");arc=try sheet("TurnArc")
+        laughter=try sheet("BellyLaugh");laughBeats=try sheet("LaughBeats")
         laughArc=try sheet("LaughArc")
         clear=try asset("Clear");free=try asset("Free")
         deck=try asset("Deck")
@@ -80,43 +81,48 @@ struct SourceArt {
             }
         }
     }
-    // A continuous neck occupies the narrow gap exposed when the cheek lifts.
-    // All held poses share it so there is no stationary second jaw.
+    // Continue the illuminated shoulder through the armpit, extending
+    // well beyond the end of the procedural forearm. No seam along the rim.
+    func rightShoulder()->CGImage {
+        drawScene(collarBox){c in
+            c.paint(source.portrait)
+            c.overlap(from:pt(682,452),to:pt(609,483))
+            c.overlap(from:pt(684,440),to:pt(674,416))
+            c.overlap(from:pt(766,489),to:pt(793,489))
+            c.overlap(from:pt(731,458),to:pt(750,507))
+        }
+    }
+
+    func leftShoulder()->CGImage {
+        drawScene(collarBox){c in
+            c.paint(source.portrait)
+            c.overlap(from:pt(995,503),to:pt(957,504))
+            c.overlap(from:pt(1183,553),to:pt(1208,553))
+            c.overlap(from:pt(1104,553),to:pt(1089,601))
+            c.overlap(from:pt(1103,524),to:pt(1103,496))
+        }
+    }
+
+    // Clean skin behind the chin and pads. Keep the occlusion shadows on
+    // the moving portrait, not on the chest. A soft edge meets each arm.
     func neckBridge()->CGImage {
         drawScene(neckFrame){ c in
-            let bridge=path { p in
-                p.m(715,418)
-                p.c(721,400,755,381,811,351)
-                p.l(1069,378);p.l(1083,464)
-                p.c(1032,515,890,535,813,491)
-                p.c(777,477,769,457,746,434)
-                p.q(725,415,715,418);p.z()
-            }
-            c.cel(bridge,feather:7) {
-                c.ramp(bridge,[ink(0xffec96),ink(0xffde63),ink(0xffc236),ink(0xffc133),ink(0xf6af20)],[0,0.17,0.39,0.77,1],pt(704,402),pt(1027,472))
-                c.haze(CGRect(x:711,y:339,width:321,height:173),0xe18512,0.69,21)
-                c.haze(CGRect(x:718,y:381,width:118,height:121),0xffd23d,0.64)
-                c.haze(CGRect(x:783,y:415,width:245,height:123),0xffc520,0.73)
-                c.haze(CGRect(x:731,y:430,width:126,height:111),0xffdc5b,0.56)
-            }
-            c.overlap(from:pt(0,460),to:pt(0,503))
-            // The old drawing includes the bottom rim and port of the
-            // right earcup on BOTH the chest and the upper arm. Replace
-            // those pixels above the moving arm in all four head views.
-            let shoulder=path {p in
-                p.m(957,393)
-                p.c(1034,347,1108,363,1144,418)
-                p.c(1178,471,1196,507,1218,566)
-                p.l(959,573);p.l(922,491);p.z()
+            let skin=path {p in
+                p.m(697,430);p.c(747,381,795,356,871,354)
+                p.c(985,352,1093,344,1144,418)
+                p.c(1169,458.5,1198.2,504.7,1221.8,560)
+                p.l(959,580);p.l(708,544);p.z()
             }
             c.beginTransparencyLayer(auxiliaryInfo:nil)
-            c.ramp(shoulder,[ink(0xffc337),ink(0xffcc3a),ink(0xffdc56),ink(0xffdc56)],
-                   [0,0.30,0.8,1],pt(1044,398),pt(1074,557))
-            c.within(shoulder) {
-                c.haze(CGRect(x:1105,y:373,width:114,height:183),0xffec98,0.93,-26)
+            c.within(skin){
+                c.ramp(skin,[ink(0xffdc6c),ink(0xffc530),ink(0xffcf3c),ink(0xffbf2e),ink(0xffdb53)],
+                    [0,0.15,0.44,0.72,1],pt(700,397),pt(1180,495))
+                c.haze(CGRect(x:738,y:412,width:311,height:147),0xffe579,0.73,12)
+                c.haze(CGRect(x:914,y:451,width:274,height:160),0xffdd5d,0.95,3)
+                c.haze(CGRect(x:1102,y:359,width:135,height:202),0xfff3aa,0.82,-26)
             }
-            c.overlap(from:pt(954,0),to:pt(927,0))
-            c.overlap(from:pt(0,500),to:pt(0,563))
+            c.overlap(from:pt(736,411),to:pt(703,411))
+            c.overlap(from:pt(958,496),to:pt(953,539))
             c.endTransparencyLayer()
         }
     }

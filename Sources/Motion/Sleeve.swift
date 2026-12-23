@@ -46,7 +46,7 @@ private let warmFar:[[Int]] = [
     [0xfff2c9,0xfee593,0xfedc66,0xfed44c,0xfeca36,0xfdbc1e,0xe29515,0xda8507],
     [0xffdf9d,0xfdcb6b,0xfbc03c,0xfdc031,0xfec12c,0xfec22c,0xfec634,0xfec940]
 ]
-private let bands=72
+private let bands=112
 private func colors(_ p:[[Int]])->[CGGradient] {
     let loc:[CGFloat]=[0,0.10,0.25,0.43,0.62,0.80,0.94,1.0]
     return (0..<bands).map { i in
@@ -70,7 +70,7 @@ extension Span {
         c.within(contour) {
             c.setShouldAntialias(false)
             var a=upper.a,b=lower.a
-            let group=abs(c.ctm.a)<0.54 ? 2:1
+            let group=abs(c.ctm.a)<0.43 ? 2:1
             for base in stride(from:0,to:bands,by:group) {
                 let i=base+group-1
                 let end=CGFloat(i+1)/CGFloat(bands)
@@ -79,10 +79,16 @@ extension Span {
                 let across=(rr-ll)*0.04
                 let startA=a-(a2-a)*0.4-across,startB=b-(b2-b)*0.4+across
                 let stopA=a2+(a2-a)*0.4-across,stopB=b2+(b2-b)*0.4+across
+                let tangent=(a2-a)+(b2-b)
+                let normal=pt(-tangent.y,tangent.x)
+                let delta=rr-ll
+                let k=(delta.x*normal.x+delta.y*normal.y)/max(0.001,normal.x*normal.x+normal.y*normal.y)
+                let axis=normal*k
+                let endPoint = hypot(axis.x,axis.y)>0.48*hypot(delta.x,delta.y) ? ll+axis:rr
                 c.scoped {
                     c.addLines(between:[startA,startB,stopB,stopA]);c.closePath()
                     c.clip()
-                    c.drawLinearGradient(swatch[i],start:ll,end:rr,options:[.drawsBeforeStartLocation,.drawsAfterEndLocation])
+                    c.drawLinearGradient(swatch[i],start:ll,end:endPoint,options:[.drawsBeforeStartLocation,.drawsAfterEndLocation])
                 }
                 a=a2;b=b2
             }

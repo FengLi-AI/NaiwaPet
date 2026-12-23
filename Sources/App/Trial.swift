@@ -256,7 +256,7 @@ final class TrialWindow:NSWindow {
     // Used only by the standalone, window-local art viewer. It links
     // neither the global input source nor the desktop application's settings.
     func prepareArtPreview() {
-        title="奶蛙 · 动作预览"
+        title="奶蛙 · 表情精修预览"
         enable.isHidden=true
         done.title="关闭预览";done.toolTip="按 Esc 关闭预览"
         shortStatus="仅在窗口内试按"

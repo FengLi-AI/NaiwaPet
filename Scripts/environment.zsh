@@ -17,7 +17,7 @@ swift=(/usr/bin/xcrun swiftc -swift-version 5 -target "$target" -module-cache-pa
     -framework AppKit -framework CoreGraphics -framework ImageIO -framework QuartzCore)
 motion=(Sources/Motion/*.swift)
 bridge=(-import-objc-header Sources/Platform/Hinge.h)
-assets=(Assets/{Master,Silhouette,Deck,Free,Clear,Ear,Chin,Cover,Folded,HeadTurns,BellyLaugh,LaughBeats,LaughArc}.png Assets/NaiwaPet.icns)
+assets=(Assets/{Master,Silhouette,Deck,Free,Clear,Ear,Chin,Cover,Folded,TurnShoulders,TurnArc,BellyLaugh,LaughBeats,LaughArc}.png Assets/NaiwaPet.icns)
 
 require_art() {
     local file
