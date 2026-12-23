@@ -4,7 +4,6 @@ import QuartzCore
 // Exercise allow, refusal and disconnect paths without reading or requesting
 // any macOS permission, and without creating a session input monitor.
 final class LocalKeyboard:KeyboardSource {
-    var acceptExplanation=false
     var permitted=false
     var listening=false
     var openSucceeds=true
@@ -15,7 +14,7 @@ final class LocalKeyboard:KeyboardSource {
     func close(){listening=false}
 }
 
-private func expect(_ good:Bool,_ message:@autoclosure ()->String) {
+func expect(_ good:Bool,_ message:@autoclosure ()->String) {
     if !good {print("FAIL",message());fflush(stdout);exit(8)}
 }
 private func item(_ tag:Int)->NSMenuItem {let it=NSMenuItem();it.tag=tag;return it}
@@ -23,15 +22,15 @@ private func key(_ code:UInt16,_ w:TrialWindow,_ modifiers:NSEvent.ModifierFlags
     let event=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:modifiers,timestamp:CACurrentMediaTime(),windowNumber:w.windowNumber,context:nil,characters:"",charactersIgnoringModifiers:"",isARepeat:false,keyCode:code)!
     w.sendEvent(event)
 }
-private func shot(_ view:NSView,_ name:String,_ bg:Int=0xf6f6fa,_ scale:CGFloat=1.5) {
+func shot(_ view:NSView,_ name:String,_ bg:Int=0xf6f6fa,_ scale:CGFloat=1.5) {
     view.layoutSubtreeIfNeeded();view.displayIfNeeded();CATransaction.flush()
     let box=view.bounds
     guard box.width>0 && box.height>0,let layer=view.layer else{return}
     let pic=drawScene(box,scale:scale,background:bg) { c in
-        c.translateBy(x:0,y:box.height);c.scaleBy(x:1,y:-1)
+        if !view.isFlipped {c.translateBy(x:0,y:box.height);c.scaleBy(x:1,y:-1)}
         layer.render(in:c)
     }
-    exportPNG(pic,".build/Tests/v040-"+name+".png")
+    exportPNG(pic,".build/Tests/v050-"+name+".png")
 }
 extension Desktop {
     private func mouseEvent(_ p:CGPoint,_ kind:NSEvent.EventType,_ count:Int=1)->NSEvent {
@@ -58,7 +57,7 @@ extension Desktop {
         menuNeedsUpdate(menu);menu.update()
         let top=menu.items.filter{!$0.isSeparatorItem}
         print("Menu",top.map{$0.title})
-        expect(top.count==9 && top.filter{$0.submenu != nil}.count==4,"main menu sections")
+        expect(top.count==10 && top.contains{$0.title.hasPrefix("权限设置")} && top.filter{$0.submenu != nil}.count==4,"main menu sections")
         expect(!top.contains{$0.title.contains("慢动作") || $0.title.contains("日常")},"temporary modes only")
         let watch=top.first{$0.title.hasPrefix("媒体互动")}!.submenu!
         expect(watch.items.contains{$0.title.contains("Apple Music")},"automatic music option")
@@ -158,8 +157,9 @@ extension Desktop {
         key(48,t,[.shift]);expect(t.navigation===t.done,"backwards tab from keyboard")
         key(48,t,[.shift]);expect(t.navigation===t.enable,"permission CTA keyboard focus")
         let owner=priorToTrial
-        mock.acceptExplanation=false
         key(36,t)
+        expect(permissionGuide?.isVisible==true,"trial opens permissions")
+        permissionGuide?.close()
         expect(trial===t && t.isVisible && priorToTrial==owner && !wantsLive && !mock.listening,"cancel keeps exact trial window")
         key(31,t)
         expect(t.last == .op && pilot.recent == .op,"P still works after cancel")
@@ -233,11 +233,15 @@ extension Desktop {
     }
     private func testConnection(_ mock:LocalKeyboard) {
         beginTrial()
-        mock.acceptExplanation=true
         trial?.requestMode()
+        expect(permissionGuide?.isVisible==true && trial != nil,"private local trial stays until done")
+        permissionGuide?.primary.performClick(nil)
+        expect(trial?.enable.title.contains("检查")==true,"trial now awaiting permission")
+        permissionGuide?.close()
+        trial?.close()
         expect(trial==nil && wantsLive && keyboardStatus == .waiting && pilot.mode == .beat && !mock.listening && defaults.initialMode == .live,"deferred permission")
         menuNeedsUpdate(menu)
-        expect(menu.items.contains{$0.title.contains("检查授权")},"pending permission recovery")
+        expect(menu.items.contains{$0.title.contains("检查输入监控")},"pending permission recovery")
         beginTrial()
         expect(trial?.enable.isHidden==false && trial?.enable.title.contains("检查")==true,"recheck in trial")
         trial?.close()
@@ -353,8 +357,9 @@ extension Desktop {
         precondition(test && zones is LocalKeyboard)
         DispatchQueue.main.asyncAfter(deadline:.now()+0.42) { [self] in
             let mock=zones as! LocalKeyboard
-            print("0.4 interaction tests. Internal keyboard and settings only.")
+            print("0.5 interaction tests. Isolated keyboard, permissions and preferences.")
             testPreferenceRoundTrip()
+            testPermissionSetup(mock)
             testMenuDiscovery()
             testScreens()
             testPreviewWindow(mock)
@@ -368,7 +373,7 @@ extension Desktop {
 }
 
 extension Desktop {
-    static var sessionFixture:URL {URL(fileURLWithPath:".build/Tests/isolated-session-040.plist")}
+    static var sessionFixture:URL {URL(fileURLWithPath:".build/Tests/isolated-session-050.plist")}
     var usesTestPreferences:Bool {
         test && CommandLine.arguments.contains{["--interaction-test","--save-session","--restore-session"].contains($0)}
     }
@@ -381,7 +386,9 @@ extension Desktop {
             let mock=zones as! LocalKeyboard
             do {
                 if CommandLine.arguments.contains("--save-session") {
-                    expect(pilot.mode == .beat && !mock.listening,"isolated first launch")
+                    expect(wantsLive && pilot.mode == .beat && keyboardStatus == .waiting && !mock.listening,"isolated first launch")
+                    expect(permissionGuide?.isVisible==true,"new process has a welcome window")
+                    permissionGuide?.done.performClick(nil)
                     mock.permitted=true
                     askFollow();selectMedia(item(MediaChoice.video.rawValue))
                     sampleHinge(40);toggle()
@@ -395,6 +402,7 @@ extension Desktop {
                     try defaults.fixture().write(to:Self.sessionFixture,options:.atomic)
                     print("PASS saved isolated session from pid",getpid(),"screen",screen.frame.size,"frame",panel.frame,"paused angle",pilot.angle,"future target",preset)
                 } else {
+                    expect(defaults.bool(forKey:"permissionGuideSeen") && !welcomePending && permissionGuide==nil,"guide dismissed across restart")
                     expect(panel.frame.origin==position && panel.screen==screen && panel.frame.width==300,"restore position \(panel.frame)")
                     expect(pilot.mode == .rest && pet.still && !observing && timer==nil && !mock.listening,"relaunch retains pause")
                     expect(pilot.angle==40 && preset==120 && !followLid,"paused angle vs new angle")
@@ -404,6 +412,7 @@ extension Desktop {
                     toggle()
                     expect(pilot.targetAngle==120,"new angle applies only on resume")
                     sampleHinge(120)
+                    expect(permissionGuide==nil,"still no repeat prompt on resume")
                     expect(keyboardStatus == .waiting && pilot.mode == .beat && pilot.director.scene == .video,"pending follow with video")
                     mock.permitted=true;refreshKeyboard(CACurrentMediaTime(),force:true)
                     expect(keyboardStatus == .connected && pilot.mode == .live && mock.listening,"resume with permission")

@@ -28,7 +28,17 @@ final class PetPreferences {
     func integer(forKey key:String)->Int {(get(key) as? NSNumber)?.intValue ?? 0}
     func bool(forKey key:String)->Bool {(get(key) as? NSNumber)?.boolValue ?? false}
     func string(forKey key:String)->String? {get(key) as? String}
-    var resumeMode:Mode  {bool(forKey:"askedToFollow") ? .live:.beat}
+    // A saved false is an explicit choice. A new installation prefers key zones.
+    var resumeMode:Mode {
+        if let value=get("askedToFollow") as? NSNumber {return value.boolValue ? .live:.beat}
+        if let stored=string(forKey:"mode"),let raw=Int(stored),let mode=Mode(rawValue:raw),
+           [.beat,.demo,.slow].contains(mode) {return .beat}
+        return .live
+    }
+    func needsWelcome(inputAllowed:Bool)->Bool {
+        !bool(forKey:"permissionGuideSeen") && resumeMode == .live &&
+            (get("askedToFollow")==nil || !inputAllowed)
+    }
     var initialMode:Mode {bool(forKey:"paused") || string(forKey:"mode")==String(Mode.rest.rawValue) ? .rest:resumeMode}
 }
 
@@ -108,15 +118,19 @@ extension Desktop {
         if let t=trial,let s=t.screen ?? panel.screen ?? NSScreen.main {
             t.fit(to:s.visibleFrame,center:false)
         }
+        if let guide=permissionGuide,let s=guide.screen ?? panel.screen ?? NSScreen.main {
+            guide.fit(to:s.visibleFrame,center:false)
+        }
         dismissTip()
     }
-    func updateFollowPreference(_ follow:Bool) {
+    func updateFollowPreference(_ follow:Bool,keepTrial:Bool=false) {
         wantsLive=follow;previous=follow ? .live:.beat
         remember(follow,"askedToFollow")
         remember(String(previous.rawValue),"mode")
+        if !follow {welcomePending=false}
         if trial != nil {
             if priorToTrial != .rest {priorToTrial=previous}
-            trial?.close()
+            if keepTrial {updateTrialPermissions()} else {trial?.close()}
         } else if pilot.mode == .rest {
             setTooltip()
         } else if pilot.mode.observes && !blocked {

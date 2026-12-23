@@ -40,9 +40,9 @@ extension Desktop {
         if observing {wantFrame()}
     }
     @objc func preferMusic() {
-        guard !test && mediaChoice == .automatic else{return}
+        guard !test && !requestingMusic && mediaChoice == .automatic else{return}
         if media.useMusicState {
-            media.useMusicState=false;remember(false,"readMusic")
+            musicNeedsHelp=false;media.useMusicState=false;remember(false,"readMusic")
             updateMedia();setTooltip();return
         }
         guard observing && !blocked else{return}
@@ -56,16 +56,6 @@ extension Desktop {
         info.informativeText="开启后向“音乐”询问是否正在播放。不会读取歌曲名、改变播放或录音。macOS 可能会请求自动化权限。"
         info.addButton(withTitle:"继续");info.addButton(withTitle:"取消")
         guard info.runModal() == .alertFirstButtonReturn else{return}
-        media.requestState { [weak self] ok in
-            guard let self=self else{return}
-            self.remember(ok,"readMusic")
-            if !ok {
-                let note=NSAlert()
-                note.messageText="仍在使用普通自动判断"
-                note.informativeText="未取得播放状态，仍可使用音频输出状态或手动选择。"
-                if !self.blocked {note.runModal()}
-            }
-            if self.mediaChoice == .automatic {self.updateMedia();self.setTooltip()}
-        }
+        beginMusicRequest()
     }
 }

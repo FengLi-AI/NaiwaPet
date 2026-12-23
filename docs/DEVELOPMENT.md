@@ -4,7 +4,7 @@
 
 ## 开发环境
 
-在 Apple 芯片 Mac 上使用 Xcode 的 macOS SDK。0.4.0 在 macOS 27.2.1、Swift 6.4.4 上实测，使用 Swift 5 语言模式，部署目标为 arm64 macOS 14。代码使用 macOS 15 引入的音频接口时会进行运行时版本检查，构建时请使用含该接口的较新 SDK。暂无 Intel 和 Windows 版本。
+在 Apple 芯片 Mac 上使用 Xcode 的 macOS SDK。0.5.0 在 macOS 27.2.1、Swift 6.4.4 上实测，使用 Swift 5 语言模式，部署目标为 arm64 macOS 14。代码使用 macOS 15 引入的音频接口时会进行运行时版本检查，构建时请使用含该接口的较新 SDK。暂无 Intel 和 Windows 版本。
 
 项目直接使用 `xcrun` 驱动编译器。无需 Xcode 工程、第三方 Swift 包、模型下载或网络服务。只有导出视频和进行媒体实播验证需要 FFmpeg。所有命令从仓库根目录执行。
 
@@ -51,9 +51,9 @@ zsh Scripts/desktop-check.zsh --measure
 zsh Scripts/desktop-check.zsh --soak
 ```
 
-- `--gesture-test` 检查不同大小的手臂、点击和拖动。`--interaction-test` 覆盖 20 个预览动作、8 种可用窗口大小、256 个暂停设置组合和 16 个旧偏好组合。连接失败、拒绝授权等情况采用模拟信号。
-- `--session` 在两个独立进程间传递测试设置，验证重启恢复。期间请保持屏幕排列不变。
-- `--screens` 检查普通最大化、原生全屏、无边框全屏和返回桌面。连接第二块屏幕时可验证跨屏隐藏。
+- `--gesture-test` 检查不同大小的手臂、点击和拖动。`--interaction-test` 覆盖 20 个预览动作、8 种可用窗口大小、256 个暂停设置组合和 16 个旧偏好组合。另用 7 种工作区尺寸检查权限引导，覆盖首次启动、跳过、全屏延后、系统设置跳转失败、重试、授权撤销和可选的 Apple Music 自动化。系统权限及授权弹窗由测试替身模拟，实际界面由 AppKit 创建。
+- `--session` 在两个独立进程间传递测试设置，验证重启恢复和关闭过的引导不会再弹出。期间请保持屏幕排列不变。
+- `--screens` 检查普通最大化、原生全屏、无边框全屏和返回桌面，校验桌宠、权限窗口和轮询同时隐藏或恢复。连接第二块屏幕时可验证跨屏隐藏。
 - `--measure` 和 `--soak` 用于查看动作绘制开销。后者约三分钟，模拟事件到图层更新的延迟不包含系统合成和显示器扫描时间。
 
 ## 导出演示
@@ -74,9 +74,9 @@ zsh Scripts/readme-preview.zsh
 
 | 目录 | 主要入口 |
 | --- | --- |
-| [Sources/App](../Sources/App) | Desktop 管理桌宠生命周期，DesktopSettings 管理偏好和位置，Trial 提供试按和动作预览。 |
+| [Sources/App](../Sources/App) | Desktop 管理桌宠生命周期，DesktopSettings 管理偏好和位置，PermissionGuide 与 PermissionWindow 管理首次启动和权限设置，Trial 提供试按和动作预览。 |
 | [Sources/Motion](../Sources/Motion) | Keybed 管理键区和落点，Director 选择动作，Rhythm 调度敲键，Theatre 负责图层组合。 |
-| [Sources/Platform](../Sources/Platform) | 键盘、全屏、媒体、电量、音量和 MacBook 开合传感器。 |
+| [Sources/Platform](../Sources/Platform) | PermissionService 负责用户主动发起的授权和系统设置跳转。另含键盘、全屏、媒体、电量、音量和 MacBook 开合传感器。 |
 | [Tests](../Tests) | 离线检查和可选的原生窗口测试。 |
 | [Tools](../Tools) | 动作缓存生成、演示时间线与章节。 |
 | [Packaging](../Packaging) | 应用元信息和安装向导内容。 |

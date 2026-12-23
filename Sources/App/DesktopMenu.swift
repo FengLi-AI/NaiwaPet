@@ -21,6 +21,7 @@ extension Desktop {
     func setTooltip() {
         wasClosed = !pilot.readyForInput
         let text=statusText
+        refreshPermissionGuide()
         tray?.button?.toolTip="奶蛙  ·  "+text+(observing ? "  ·  "+mediaLabel:"")
         pet.hintText=text+"。双击试按，右键设置，按住可拖动。"
     }
@@ -47,6 +48,7 @@ extension Desktop {
             menu.addItem(.separator())
         }
         if trial != nil {
+            if !blocked {option("权限设置…",#selector(showPermissions))}
             if !blocked {option("返回试按窗口",#selector(beginTrial))}
             option("完成试按",#selector(toggle))
             menu.addItem(.separator())
@@ -61,8 +63,13 @@ extension Desktop {
         if !blocked && lidResting && pilot.targetAngle<72 {
             option("合盖休息中 · 打开至 108°",#selector(openComputer))
         }
-        if observing && (keyboardStatus == .waiting || keyboardStatus == .reconnecting) {
-            option(keyboardStatus == .waiting ? "键区未接通 · 检查授权…":"键区重连中 · 立即重试",#selector(askFollow))
+        if !blocked {
+            let needsAccess=observing && keyboardStatus == .waiting
+            option(needsAccess ? "权限设置 · 检查输入监控…":"权限设置…",#selector(showPermissions))
+                .toolTip="查看输入监控和可选的 Apple Music 自动化权限。"
+            if keyboardStatus == .reconnecting {
+                option("键区重连中 · 立即重试",#selector(askFollow))
+            }
         }
         let follow=group("跟随设置")
         if pilot.mode == .rest || blocked || lidResting {
@@ -90,7 +97,7 @@ extension Desktop {
                 else if !media.explicitAvailable {music+=" · 暂不可用"}
                 else {music+=" · 已接通"}
             } else {music+="…"}
-            option(music,#selector(preferMusic),on:media.useMusicState,enabled:observing || media.useMusicState,in:watching)
+            option(music,#selector(preferMusic),on:media.useMusicState,enabled:!requestingMusic && (observing || media.useMusicState),in:watching)
                 .toolTip=media.useMusicState ? "取消勾选可停用精确读取。未接通时使用普通自动判断。":"需先打开 Apple Music，可选开启。"
         }
         let look=group("外观与位置")
@@ -128,7 +135,7 @@ extension Desktop {
         tipPanel?.orderOut(nil);tipPanel=nil
     }
     func showFirstTip() {
-        guard panel?.isVisible==true,trial==nil,!blocked,!defaults.bool(forKey:"discovered"),
+        guard panel?.isVisible==true,trial==nil,permissionGuide==nil,!blocked,!defaults.bool(forKey:"discovered"),
               let screen=panel.screen else{return}
         let note=NSTextField(labelWithString:"双击试按 Q / P，右键设置跟随")
         note.font = .systemFont(ofSize:12.5,weight:.medium)

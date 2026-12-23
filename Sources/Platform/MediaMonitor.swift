@@ -145,6 +145,7 @@ final class MediaMonitor {
     var useMusicState=false
     var running:Bool {pulse != nil}
     private(set) var explicitAvailable=false
+    private(set) var hasCheckedDirectState=false
     static var musicPID:pid_t? {NSRunningApplication.runningApplications(withBundleIdentifier:"com.apple.Music").first(where:{!$0.isTerminated})?.processIdentifier}
     func requestState(_ end:@escaping(Bool)->Void) {
         guard let pid=Self.musicPID else{end(false);return}
@@ -176,7 +177,7 @@ final class MediaMonitor {
         pulse=t;poll()
     }
     func stop(){
-        ticket+=1;pending=false;explicitAvailable=false
+        ticket+=1;pending=false;explicitAvailable=false;hasCheckedDirectState=false
         pulse?.invalidate();pulse=nil
         observers.forEach {DistributedNotificationCenter.default().removeObserver($0)}
         observers.removeAll();onUpdate=nil
@@ -198,6 +199,7 @@ final class MediaMonitor {
                 self.pending=false;self.front=frontRole
                 let t=CACurrentMediaTime()
                 self.explicitAvailable=value != nil
+                self.hasCheckedDirectState=direct && apple != nil
                 // State notifications can be missed when a player exits. Never
                 // leave an old "playing" signal active indefinitely.
                 let ah=apple != nil && t-self.appleStamp<10 ? self.appleHint:nil

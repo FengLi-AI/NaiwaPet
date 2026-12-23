@@ -146,6 +146,8 @@ extension Desktop {
         }
         if CommandLine.arguments.contains("--screen") {
             let start=CACurrentMediaTime()
+            showPermissions()
+            guard let guide=permissionGuide,guide.isVisible,guide.polling else{require(false,"guide at start");return}
             var transitions=[Bool]()
             let original=panel.frame
             fullScreen.begin { [self] hidden in
@@ -153,12 +155,13 @@ extension Desktop {
                 print(String(format:"%5.2f",CACurrentMediaTime()-start),"hidden",hidden,"visible",panel.isVisible,"timers",timer != nil)
                 fflush(stdout)
                 require(hidden != panel.isVisible && hidden==(timer==nil) && !zones.listening,"native visibility")
+                require(hidden != guide.isVisible && hidden != guide.polling && guide===permissionGuide,"permission panel visibility")
                 transitions.append(hidden)
             }
             after(9.6) { [self] in
                 require(transitions==[true,false,true,false] && !blocked,"native and other-display fullscreen \(transitions)")
                 require(panel.isVisible && panel.frame==original,"restore original position")
-                print("PASS native + borderless full-screen on actual displays, no zoomed false positive.")
+                print("PASS desktop and permission guide, native + borderless full-screen on actual displays, no zoomed false positive.")
                 quit()
             }
             return

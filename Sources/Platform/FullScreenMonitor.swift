@@ -142,6 +142,7 @@ extension Desktop {
         setTooltip()
     }
     func freezeActivity() {
+        permissionGuide?.hideForFullScreen()
         dismissTip();stopObservers()
         timer?.invalidate();timer=nil
         pet?.cancelGestures();trial?.clearPlayback();panel?.orderOut(nil);trial?.orderOut(nil)
@@ -161,5 +162,7 @@ extension Desktop {
         if let t=trial {
             if NSApp.isActive && !test {t.makeKeyAndOrderFront(nil)} else {t.orderFrontRegardless()}
         } else {panel.orderFrontRegardless()}
+        if let guide=permissionGuide {guide.present(activate:false)}
+        else {presentWelcomeIfNeeded()}
     }
 }

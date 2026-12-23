@@ -2,7 +2,7 @@
 
 奶蛙戴着耳机，坐在 Mac 的桌面一角。你打字，它也敲键盘。你追剧，它抱起胳膊，偶尔点头，偶尔捧腹大笑。切到全屏，它就自动藏起来。
 
-**[下载 DMG](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.4.0/NaiwaPet-0.4.0-macos-arm64.dmg)**　·　[PKG 安装向导](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.4.0/NaiwaPet-0.4.0-macos-arm64.pkg)　·　[50 秒演示](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.4.0/NaiwaPet-demo.mp4)　·　[全部版本](https://github.com/FengLi-AI/NaiwaPet/releases)
+**[下载 DMG](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.5.0/NaiwaPet-0.5.0-macos-arm64.dmg)**　·　[PKG 安装向导](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.5.0/NaiwaPet-0.5.0-macos-arm64.pkg)　·　[50 秒演示](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.5.0/NaiwaPet-demo.mp4)　·　[全部版本](https://github.com/FengLi-AI/NaiwaPet/releases)
 
 [![奶蛙跟着打字，扶耳听歌，抱臂陪看，捧腹大笑](docs/media/preview.gif)](https://github.com/FengLi-AI/NaiwaPet/releases/latest)
 
@@ -11,16 +11,18 @@
 ## 第一次见面
 
 1. **选一种安装方式。** 打开 DMG，把「奶蛙桌宠」拖进 Applications，推出磁盘映像。也可以打开 PKG，按安装向导完成安装。
-2. 从「应用程序」启动奶蛙桌宠。它会出现在普通桌面的右下角。设置入口在菜单栏的耳机图标，也可以直接右键点奶蛙。
-3. 双击奶蛙，依次试按 **Q、A、Z、P**。前三个键让近侧的手换排，最后一个键会换手。试按窗口无需授权，按 Esc 返回桌面。
+2. **从「应用程序」启动。** 第一次打开时，在引导页点「打开输入监控…」，按提示允许「奶蛙桌宠」。新安装默认按键区跟打。选「稍后设置」也能跟着打字节奏敲键。
+3. **试试左右手。** 在引导页或双击奶蛙打开「试按键区」，依次按 **Q、A、Z、P**。前三个键让近侧的手换排，最后一个键会换手。试按无需授权，按 Esc 返回桌面。
 
-> 应用采用本地临时签名，安装包未使用 Developer ID 签名，也未经过 Apple 公证。首次打开下载文件时，macOS 可能提示无法验证开发者。请先核对[安装包校验值](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.4.0/SHA256SUMS.txt)，确认来源可信后参阅 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)。也可以[从源码构建](#从源码构建)。
+升级前请先退出旧版。原来选过的跟随方式会保留。右键奶蛙或点菜单栏的耳机图标，随时可以回到「权限设置」。
+
+> 应用采用本地临时签名，安装包未使用 Developer ID 签名，也未经过 Apple 公证。首次打开下载文件时，macOS 可能提示无法验证开发者。请先核对[安装包校验值](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.5.0/SHA256SUMS.txt)，确认来源可信后参阅 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)。也可以[从源码构建](#从源码构建)。
 
 ## 试试这些互动
 
 | 你在做什么 | 奶蛙的反应 |
 | --- | --- |
-| 打字、移动指针 | 按节奏交替敲键，划动触控板。开启键区跟打后，双手会移动到 16 个不同区域。 |
+| 打字、移动指针 | 手跟着你在 16 个键区间移动，指针动时划动触控板。 |
 | 连续快打 | 越敲越急，停下后甩甩手腕。 |
 | 听歌、看视频 | 轻轻点头，或者抱臂陪看。平均半分钟左右随机做个表情。 |
 | 摸头、点耳罩、戳肚子 | 蹭蹭手、掀起耳罩，或者护住肚子。 |
@@ -41,7 +43,13 @@
 
 ## 权限和隐私
 
-默认只跟随按键次数变化。只有开启「跟随设置 → 按键区跟打」才需要输入监控。键码在内存中立即转成区域，程序不读取输入文字、不保存按键历史。Apple Music 的精确播放状态也可单独选择。
+- **输入监控**用于在其他应用中区分键区。键码在本机立即转成动作区域，程序不读取文字、不保存按键历史。未授权时按节奏交替敲键。
+- **Apple Music 自动化**可选，仅在你主动开启精确判断时，用于询问「音乐」是否正在播放。普通听歌、陪看无需这项权限。
+
+<details>
+<summary>查看首次启动时的权限引导</summary>
+<p><img src="docs/media/permissions.png" width="530" alt="奶蛙桌宠首次启动引导，可设置输入监控、试按或稍后设置"></p>
+</details>
 
 桌宠不上传数据、不录音、不截屏。全屏检测只用系统状态和窗口范围。详见[使用说明与常见问题](docs/USAGE.md)和[键盘跟随实现](Sources/Platform/Input.swift)。
 

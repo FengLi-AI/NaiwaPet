@@ -162,6 +162,10 @@ final class TrialWindow:NSWindow {
     private var nearFade:DispatchWorkItem?
     private var finished=false
     private var shortStatus=""
+    private struct TrialAccess:Equatable {
+        let live,pending,reconnecting,paused,closed:Bool
+    }
+    private var lastAccess:TrialAccess?
     private static func dimensions(_ available:CGSize)->CGSize {
         let wide=available.width>=640 && available.height<450
         let width=min(wide ? 788:554,available.width-(available.width>490 ? 20:0))
@@ -205,18 +209,11 @@ final class TrialWindow:NSWindow {
         }
         demo.action=#selector(toggleDemo);demo.toolTip="循环演示键盘和触控板动作"
         done.action=#selector(doneTrial);done.toolTip="按 Esc 返回桌面"
-        done.title=paused ? "返回暂停状态":closed ? "返回合盖休息":live ? "返回键区跟打":"返回节奏跟随"
         enable.action=#selector(requestMode)
-        enable.isHidden=live || paused || closed
-        enable.title=reconnecting ? "立即重试":pending ? "检查输入监控…":"开启跨应用跟打…"
         enable.toolTip="跨应用区分按键位置需要允许输入监控"
         line(prompt,"左手按 Q、A、Z，右手按 P",.systemFont(ofSize:15,weight:.semibold),.labelColor)
         line(label,"等待按键",.systemFont(ofSize:13,weight:.medium),.secondaryLabelColor,.right)
-        let state=paused ? "桌宠已暂停，预览不会解除暂停":closed ? "合盖休息中，预览时临时开盖":
-            live ? "已开启跨应用键区跟打":reconnecting ? "已授权，正在重连键区":pending ? "等待输入监控授权，暂跟节奏":"仅在此窗口试按，无需授权"
-        shortStatus=paused || closed || live ? state:reconnecting ? "键区正在重连":pending ? "等待输入监控授权":"窗口试按无需授权"
-        line(status,state,.systemFont(ofSize:12.5,weight:.medium),.labelColor)
-        status.toolTip=state
+        line(status,"",.systemFont(ofSize:12.5,weight:.medium),.labelColor)
         line(note,"",.systemFont(ofSize:11.5),.secondaryLabelColor)
         for z in Zone.allCases {
             let cap=KeyCap(z,frame:.zero)
@@ -238,6 +235,20 @@ final class TrialWindow:NSWindow {
         focusMark.isHidden=true
         body.layer?.addSublayer(focusMark)
         switchTab()
+        setAccess(live:live,pending:pending,reconnecting:reconnecting,paused:paused,closed:closed)
+    }
+    func setAccess(live:Bool,pending:Bool,reconnecting:Bool,paused:Bool,closed:Bool) {
+        let current=TrialAccess(live:live,pending:pending,reconnecting:reconnecting,paused:paused,closed:closed)
+        guard current != lastAccess else{return}
+        lastAccess=current
+        done.title=paused ? "返回暂停状态":closed ? "返回合盖休息":live ? "返回键区跟打":"返回节奏跟随"
+        enable.isHidden=live || paused || closed
+        enable.title=reconnecting ? "立即重试":pending ? "检查输入监控…":"开启跨应用跟打…"
+        let state=paused ? "桌宠已暂停，预览不会解除暂停":closed ? "合盖休息中，预览时临时开盖":
+            live ? "已允许输入监控，返回后跟打":reconnecting ? "已授权，正在重连键区":pending ? "等待输入监控授权，暂跟节奏":"仅在此窗口试按，无需授权"
+        shortStatus=paused || closed || live ? state:reconnecting ? "键区正在重连":pending ? "等待输入监控授权":"窗口试按无需授权"
+        status.toolTip=state
+        if enable.isHidden && navigation===enable {focus(done)}
         layoutContents()
     }
     func fit(to rect:CGRect,center:Bool) {

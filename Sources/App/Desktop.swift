@@ -32,6 +32,11 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
     var keyboardStatus=KeyboardStatus.idle
     var retryDelay=2.0
     var observing=false
+    var permissionGuide:PermissionWindow?
+    var welcomePending=false
+    var requestingMusic=false
+    var musicNeedsHelp=false
+    let permissions:PermissionService
     var tipPanel:NSPanel?
     var tipTimeout:DispatchWorkItem?
     var beforeTrialAngle:CGFloat=108
@@ -43,6 +48,7 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
         test=testing
         defaults=PetPreferences(isolated:testing)
         zones=testing ? LocalKeyboard():RegionInput()
+        permissions=testing ? LocalPermissions():SystemPermissions()
         super.init()
     }
     var wantsLive=false
@@ -59,7 +65,12 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
             if test && CommandLine.arguments.contains("--restore-session") {
                 try defaults.loadFixture(Data(contentsOf:Self.sessionFixture))
             }
+            // Only isolated session and interaction checks simulate a fresh install.
+            if test && !usesTestPreferences {defaults.set(false,forKey:"askedToFollow")}
             loadPreferences()
+            if !test || usesTestPreferences {
+                welcomePending=defaults.needsWelcome(inputAllowed:zones.permitted)
+            }
             let rect=startupFrame()
             let w=DesktopPanel(contentRect:rect,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
             panel=w
@@ -127,13 +138,18 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
         }
     }
     func applicationWillTerminate(_ n:Notification) {
+        permissionGuide?.dismissed=nil;permissionGuide?.close()
         dismissTip();fullScreen.stop();stopObservers();timer?.invalidate();closeHinge()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         if let item=tray {NSStatusBar.system.removeStatusItem(item)}
     }
     func applicationShouldHandleReopen(_ sender:NSApplication, hasVisibleWindows flag:Bool)->Bool {
         if !test {fullScreen.recheck()}
-        if !blocked {if let t=trial {t.makeKeyAndOrderFront(nil)} else if panel != nil {constrain();showIfAllowed()}}
+        if !blocked {
+            if let guide=permissionGuide {guide.makeKeyAndOrderFront(nil)}
+            else if let t=trial {t.makeKeyAndOrderFront(nil)}
+            else if panel != nil {constrain();showIfAllowed()}
+        }
         return false
     }
     func applicationDidChangeScreenParameters(_ n:Notification) {
@@ -206,34 +222,9 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
     @objc func askFollow() {
         guard !blocked else{return}
-        let source=trial
-        if !zones.permitted {
-            let approved:Bool
-            if let local=zones as? LocalKeyboard {
-                approved=local.acceptExplanation
-            } else {
-                let alert=NSAlert()
-                alert.messageText=wantsLive ? "检查输入监控权限":"让奶蛙按你打字的位置跟随"
-                let context=source != nil ? "试按只在这个窗口生效。":pilot.mode == .rest ? "设置不会解除暂停。":""
-                alert.informativeText=context+"若要在其他应用里按键区跟打，请在「隐私与安全 → 输入监控」允许「奶蛙桌宠」。只将物理按键转成 16 个区域，不读取文字，不保存按键，也不联网。\n\n暂未允许时只跟随打字节奏。若系统提示退出并重新打开，请按提示操作。"
-                alert.addButton(withTitle:"前往系统设置")
-                alert.addButton(withTitle:"取消")
-                NSApp.activate(ignoringOtherApps:true)
-                approved=alert.runModal() == .alertFirstButtonReturn
-            }
-            guard approved,!blocked else {
-                if let t=source,t===trial,!test,!blocked {t.makeKeyAndOrderFront(nil)}
-                return
-            }
-            updateFollowPreference(true)
-            if !test && !CGRequestListenEventAccess(),
-               let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
-                NSWorkspace.shared.open(url)
-            }
-        } else {
-            retryDelay=2
-            updateFollowPreference(true)
-        }
+        if !zones.permitted {showPermissions();return}
+        retryDelay=2
+        updateFollowPreference(true)
     }
     func switchTo(_ requested:Mode) {
         stopObservers()
@@ -287,6 +278,7 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
     @objc func beginTrial() {
         fullScreen.recheck();guard !blocked else{return}
+        permissionGuide?.close()
         dismissTip()
         remember(true,"discovered")
         if let t=trial {
@@ -321,6 +313,7 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
         t.dismissed={ [weak self] in
             guard let self=self else{return}
             self.trial=nil
+            self.permissionGuide?.close()
             self.pilot.angle=self.beforeTrialAngle;self.pilot.targetAngle=self.beforeTrialTarget
             self.switchTo(self.wantsLive && self.priorToTrial.observes ? .live:self.priorToTrial)
             self.showIfAllowed()
@@ -405,6 +398,7 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
         targetView.display(state)
         measuredFrame?(CACurrentMediaTime(),targetView.changes)
         if !pilot.director.previewing && !pilot.previewTyping {trial?.endPreview()}
+        if welcomePending && observing && panel.isVisible {presentWelcomeIfNeeded()}
         if state.still {return}
         let closed=pilot.angle<=45 && pilot.targetAngle==pilot.angle
         let reduced=pilot.director.lowPower
