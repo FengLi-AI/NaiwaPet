@@ -248,11 +248,14 @@ struct Eyes {
 }
 
 let cupRect=CGRect(x:977,y:235,width:248,height:289)
+let cupPivot=pt(1127,280)
+let contactRect=CGRect(x:946,y:235,width:218,height:300)
 let cupMask=path {p in
     p.m(1111,268);p.c(1082,267,1057,279,1039,299)
     p.c(1016,322,999,367,998.5,402.6)
     p.c(997,447,1022,481,1056,482)
-    p.c(1106,511,1171,465,1187,405)
+    p.c(1066,489.5,1076,493,1089,493)
+    p.c(1134,493,1173,454,1187,405)
     p.c(1199,361,1189,318,1172,304)
     p.q(1156,287,1137,292);p.l(1119.4,267.6);p.z()
 }
@@ -262,26 +265,50 @@ extension SourceArt {
             c.within(cupMask){c.paint(head,headFrame)}
         }
     }
+    // Lift the shadow from the original painting along with the ear pad.
+    // Leave the headband and its own shadow fixed on the temple.
+    private func contactArea(left:CGFloat)->CGPath {
+        path {p in
+            p.m(1124,262);p.q(1099,260,1071,238)
+            p.c(991,238,left,327,left,404)
+            p.c(left,494,1016,529,1101,531)
+            p.q(1140,528,1158,479);p.l(1148,336);p.z()
+        }
+    }
+    func cupContact(_ head:CGImage)->CGImage {
+        drawScene(contactRect){c in
+            c.cel(contactArea(left:965),feather:19){c.paint(head,headFrame)}
+        }
+    }
     func cheekUnderCup()->CGImage {
-        drawScene(cupRect){c in
-            // Extend the painted skin past the stationary cushion; otherwise
-            // the old white rim shines through when the shell pivots away.
-            let cover=path{p in
-                p.m(1129,260);p.c(1081,255,1049,275,1030,292)
-                p.c(1006,316,989,364,988,402)
-                p.c(986,460,1028,505,1088,496)
-                p.l(1128,469);p.z()
+        drawScene(contactRect){c in
+            // Continue the gold cheek into the brighter shoulder. Keep
+            // this plate fixed while the contact shadow follows the hinge.
+            let skin=contactArea(left:950)
+            c.cel(skin,feather:25) {
+                c.ramp(skin,[ink(0xffca36),ink(0xffc633),ink(0xffbf23),ink(0xf5af13),ink(0xffcc39),ink(0xffd54b)],
+                       [0,0.31,0.60,0.79,0.94,1],pt(994,265),pt(1020,503))
+                c.haze(CGRect(x:1000,y:198,width:168,height:139),0x924900,0.69,16)
+                c.haze(CGRect(x:939,y:338,width:235,height:154),0xb75800,0.27,12)
+                c.haze(CGRect(x:1044,y:435,width:198,height:116),0xffeb8c,0.65)
             }
-            c.cel(cover,feather:10){
-                c.ramp(cover,[ink(0xffcc3f),ink(0xffc123),ink(0xe99c0e),ink(0xc27807)],[0,0.22,0.52,1],pt(989,341),pt(1097,420))
-                c.haze(CGRect(x:1009,y:313,width:94,height:172),0x9e4e07,0.74)
-            }
+            // The narrow slot under the headband is too short for the
+            // full feather. Keep the old silver rim out of that gap.
+            c.haze(CGRect(x:1067,y:258,width:48,height:28),0xc0800d,0.94,-12)
         }
     }
 }
 extension Expression {
+    var cupRaised:Bool {earRelease>0.002}
+    var contactOpacity:CGFloat {1-0.57*earRelease}
+    // The view uses a y-up layer anchored at the hinge. Offscreen drawing
+    // and hit testing use the same motion in y-down stage coordinates.
+    var cupHinge:CGAffineTransform {
+        CGAffineTransform(translationX:5*earRelease,y:3*earRelease).rotated(by:earRelease*0.141)
+    }
     var unseat:CGAffineTransform {
-        let k=earRelease
-        return CGAffineTransform(translationX:1127+5*k,y:280-3*k).rotated(by:-k*0.141).translatedBy(x:-1127,y:-280)
+        let m=cupHinge
+        return CGAffineTransform(a:m.a,b:-m.b,c:-m.c,d:m.d,tx:cupPivot.x+m.tx,ty:cupPivot.y-m.ty)
+            .translatedBy(x:-cupPivot.x,y:-cupPivot.y)
     }
 }

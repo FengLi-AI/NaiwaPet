@@ -339,7 +339,12 @@ extension Theatre {
                 c.rotateAt(962,469,face.nod)
                 c.paint(heads[face.bearing.rawValue],headFrame)
                 eyes.paint(c,face)
-                if face.earRelease>0.002 {c.paint(cheek,cupRect);c.concatenate(face.unseat);c.paint(earPiece,cupRect)}
+                if face.cupRaised {
+                    c.paint(cheek,contactRect)
+                    c.concatenate(face.unseat)
+                    c.scoped {c.setAlpha(face.contactOpacity);c.paint(cupContact,contactRect)}
+                    c.paint(earPiece,cupRect)
+                }
             }
             upperPalm(c,b,movement)
             hold(h.above)

@@ -68,6 +68,23 @@ extension Desktop {
                         require(pet.partAt(onPanel(cup.applying(bearing.toStage))) == .headphone,"ear hit \(bearing) at \(width)")
                         if width == 240 {preview("angle-\(bearing)",0xeff3fb,pet)}
                     }
+                    for lift:CGFloat in [0,0.51,1,0.51,0] {
+                        var s=ActionState();s.face.earRelease=lift
+                        pet.display(s)
+                        let cup=pt(1008,390).applying(s.face.unseat)
+                        require(pet.partAt(onPanel(cup)) == .headphone,"moving cup hit at \(lift), \(width)")
+                        let released=pet.partAt(onPanel(pt(1008,390))) != .headphone
+                        require(released == (lift>0),"headphone contact did not follow lift at \(lift), \(width)")
+                    }
+                    if width == 360 {
+                        var demo=Pilot();demo.set(.trial,at:0);demo.show(.headset,0)
+                        let start=demo.director.preview!.cue!.started
+                        for tick in 0...Int((start+0.91)*60) {_=demo.step(Double(tick)/60)}
+                        let raised=demo.step(start+0.91)
+                        require(raised.face.earRelease>0.97,"missing headset lift")
+                        pet.display(raised)
+                        preview("desktopHeadset",0xfaf8f5,pet,scale:4)
+                    }
                     for cel in LaughCel.allCases {
                         var s=ActionState()
                         s.laugh=LaughSample(cel:cel,angle:0.01,lift:1)

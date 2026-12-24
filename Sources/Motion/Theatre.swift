@@ -11,12 +11,14 @@ struct Theatre {
     let heads:[CGImage]
     var head:CGImage {heads[Bearing.desk.rawValue]}
     let gestures:GestureBank
-    let earPiece,cheek:CGImage
+    let earPiece,cheek,cupContact:CGImage
     let eyes:Eyes
     let paws:Paws
     init(_ input:SourceArt) {
         heads=Bearing.allCases.map{$0.portrait(input)}
-        earPiece=input.earPiece(heads[Bearing.desk.rawValue]);cheek=input.cheekUnderCup()
+        earPiece=input.earPiece(heads[Bearing.desk.rawValue])
+        cheek=input.cheekUnderCup()
+        cupContact=input.cupContact(heads[Bearing.desk.rawValue])
         paws=Paws(input);eyes=input.eyes;gestures=GestureBank(input)
         throat=input.neckBridge(tucked:false);tuckedThroat=input.neckBridge(tucked:true)
         lamp=input.logoHalo();base=input.basePlate();lid=input.cover();metal=input.closedCover()

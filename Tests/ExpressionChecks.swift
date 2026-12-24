@@ -186,6 +186,28 @@ import CoreGraphics
             }
         }
         print("PASS original neckline, ear contact, lifted cup and both shoulders")
+        // Compare small patches on the gold cheek, avoiding the moving
+        // silver edge. Green tracks the warm shadow even where red saturates.
+        func underPad(_ lift:CGFloat)->CGImage {
+            var s=ActionState()
+            s.face.earRelease=lift
+            return drawScene(CGRect(x:982,y:416,width:42,height:8)){rig.perform($0,s)}
+        }
+        func light(_ im:CGImage,_ x:Int)->Int {
+            let data=im.dataProvider!.data!,bytes=CFDataGetBytePtr(data)!
+            var sum=0
+            for y in 0..<im.height {
+                for i in x..<(x+3) {sum+=Int(bytes[y*im.bytesPerRow+4*(i-982)+1])}
+            }
+            return sum/(im.height*3)
+        }
+        let seated=underPad(0),opening=underPad(0.22),half=underPad(0.51),open=underPad(1)
+        check(abs(light(underPad(0.01),994)-light(seated,994))<5,"contact flashed on first lift")
+        check(light(opening,994)>light(seated,994)+8 && light(open,994)>light(opening,994)+7,
+              "original cushion shadow stayed on the cheek")
+        check(light(half,1006)+10<light(open,1006) && light(open,1018)+8<light(open,1006),
+              "contact shadow did not travel with the pad")
+        print("PASS stationary cheek relit, moving pad shadow and soft first lift")
         var keyboard:Data?
         for cel in LaughCel.allCases {
             let r=cel.placement

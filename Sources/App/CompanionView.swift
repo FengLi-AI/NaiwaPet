@@ -12,7 +12,8 @@ final class CompanionView:NSView {
     private let laughing=CALayer(),desk=CALayer()
     private var laughCel:LaughCel?
     private let head=CALayer(),eyes=CALayer(),lid=CALayer(),lamp=CALayer(),tucked=CALayer()
-    private let upperPalm=CALayer(),throat=CALayer(),holdBehind=CALayer(),holdFront=CALayer(),cup=CALayer(),cupShadow=CALayer()
+    private let upperPalm=CALayer(),throat=CALayer(),holdBehind=CALayer(),holdFront=CALayer()
+    private let cup=CALayer(),cupSkin=CALayer(),cupShadow=CALayer()
     private var last=ActionState()
     private var lastPose=Stance.keys
     private var lastBearing=Bearing.desk
@@ -154,8 +155,9 @@ final class CompanionView:NSView {
         part(throat,scene,neckFrame,rig.throat)
         part(head,scene,headFrame,rig.head,pt(962,469))
         part(eyes,head,faceFrame,container:headFrame)
-        part(cupShadow,head,cupRect,rig.cheek,container:headFrame)
-        part(cup,head,cupRect,rig.earPiece,pt(1127,280),container:headFrame)
+        part(cupSkin,head,contactRect,rig.cheek,container:headFrame)
+        part(cupShadow,head,contactRect,rig.cupContact,cupPivot,container:headFrame)
+        part(cup,head,cupRect,rig.earPiece,cupPivot,container:headFrame)
         part(upperPalm,scene,handFrontRect)
         part(holdFront,scene,holdBox)
         part(laughing,scene,stage,nil,LaughSample.seat)
@@ -367,8 +369,14 @@ final class CompanionView:NSView {
             lastBearing=face.bearing
         }
         head.setAffineTransform(CGAffineTransform(translationX:face.x,y:-face.y).rotated(by:-face.nod))
-        cup.isHidden=face.earRelease<=0.002;cupShadow.isHidden=cup.isHidden
-        if !cup.isHidden {let k=face.earRelease;cup.setAffineTransform(CGAffineTransform(translationX:5*k,y:3*k).rotated(by:k*0.141))}
+        cup.isHidden = !face.cupRaised
+        cupSkin.isHidden=cup.isHidden;cupShadow.isHidden=cup.isHidden
+        if !cup.isHidden {
+            let hinge=face.cupHinge
+            cup.setAffineTransform(hinge)
+            cupShadow.setAffineTransform(hinge)
+            cupShadow.opacity=Float(face.contactOpacity)
+        }
         // A held drawing owns the whole expression. Breathing, the
         // swinging body or a background gaze change only move its parent.
         let redraw:Bool
