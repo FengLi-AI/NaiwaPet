@@ -794,10 +794,10 @@ h1 > span:first-child {
   display: none;
 }
 :root:not(.active) .hero-space {
-  background: url('media/base.webp') center/contain no-repeat;
+  background: url('media/base.webp?v=0.6.0') center/contain no-repeat;
 }
 :root:not(.active) .demo-space {
-  background: url('media/sing-still.webp') center/contain no-repeat;
+  background: url('media/sing-still.webp?v=0.6.0') center/contain no-repeat;
 }
 
 dialog {
@@ -1247,7 +1247,7 @@ html.travelling {
 }
 .static:not(.in-blue) .demo-space,
 .static.in-blue .hero-space {
-  background: url('media/base.webp') center/75% auto no-repeat;
+  background: url('media/base.webp?v=0.6.0') center/75% auto no-repeat;
 }
 .static .field .blue-field {
   display: none;

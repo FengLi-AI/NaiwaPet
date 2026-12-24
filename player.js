@@ -60,6 +60,9 @@ function makeFilm(canvas) {
 
 function petPlayer() {
   const base = document.querySelector('#base')
+  // Keep atlas geometry, frames, videos, and the resting pose on the same release.
+  const revision = new URL(base.src).search
+  const media = (name) => 'media/' + name + revision
   const film = document.querySelector('#film')
   const hands = document.querySelector('#hands')
   const ctx = hands.getContext('2d')
@@ -80,7 +83,7 @@ function petPlayer() {
   function prepareLift() {
     if (prepared || paused || navigator.connection?.saveData) return
     prepared = true
-    liftSheet.src = 'media/lift.webp'
+    liftSheet.src = media('lift.webp')
     liftSheet
       .decode()
       .then(() => {
@@ -163,14 +166,15 @@ function petPlayer() {
   let drumming = false
   let readyDrum = null
   let sheetReady = null
-  const loopStart = 37 / 60
+  // Both ends of the loop land on the clenched pose in the 0.6.0 performance.
+  const loopStart = 46 / 60
   const loopLength = 52 / 60
   const loopEnd = loopStart + loopLength
 
   function loadSheet() {
     if (!sheetReady) {
       const image = new Image()
-      image.src = 'media/drum.webp'
+      image.src = media('drum.webp')
       sheetReady = image
         .decode()
         .then(() => image)
@@ -189,7 +193,7 @@ function petPlayer() {
     video.disablePictureInPicture = true
     video.disableRemotePlayback = true
     video.preload = 'auto'
-    video.src = 'media/' + name + '.mp4'
+    video.src = media(name + '.mp4')
     return video
   }
 
@@ -237,7 +241,7 @@ function petPlayer() {
       function frame(now) {
         if (current !== sequence || quiet()) return
         let elapsed = now - start
-        if (!releasing && elapsed >= 26 * 58) {
+        if (!releasing && elapsed >= 28 * 58) {
           if (sustain()) {
             start += 15 * 58
             elapsed -= 15 * 58
@@ -326,7 +330,7 @@ function petPlayer() {
     if (cache.has(zone)) return cache.get(zone)
     const image = new Image()
     image.decoding = 'async'
-    image.src = 'media/key-' + zone + '.webp'
+    image.src = media('key-' + zone + '.webp')
     const loaded = image
       .decode()
       .then(() => image)
@@ -335,7 +339,9 @@ function petPlayer() {
         return null
       })
     cache.set(zone, loaded)
-    if (cache.size > 7) {
+    // Each atlas now includes the head and eyes. Keep Q and P hot and
+    // bound decoded memory when a visitor tries the other keyboard zones.
+    if (cache.size > 4) {
       const first = [...cache.keys()].find((key) => key !== 0 && key !== 3)
       cache.delete(first)
     }
@@ -375,12 +381,15 @@ function petPlayer() {
     function render(t) {
       if (sequence !== current) return
       const elapsed = Math.max(0, t - start)
-      const duration = paused ? 260 : fast ? 182 : 475
-      if (elapsed >= duration) {
+      const duration = paused ? 260 : fast ? 220 : 430
+      if (elapsed >= duration && previous >= 6) {
         finish()
         return
       }
-      const i = paused ? 6 : Math.min(11, Math.floor((atlasCount * elapsed) / duration))
+      // A cold image upload can skip a few frames. Show the fingertip
+      // touching the key once before the hand starts its return.
+      const limit = paused || previous < 6 ? 6 : atlasCount - 1
+      const i = paused ? 6 : Math.min(limit, Math.floor((atlasCount * elapsed) / duration))
       if (i !== previous) {
         previous = i
         ctx.clearRect(x, y, w, h)
