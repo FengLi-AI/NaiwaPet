@@ -26,6 +26,14 @@ extension Desktop {
         pet.hintText=text+"。双击试按，右键设置，按住可拖动。"
     }
     @objc func openComputer() {let it=NSMenuItem();it.tag=108;adjustAngle(it)}
+    @MainActor @objc func checkForUpdates() {
+        guard !blocked else{return}
+        dismissTip()
+        updates?.check()
+    }
+    @MainActor @objc func toggleUpdateChecks() {
+        if let service=updates {service.daily.toggle()}
+    }
     func menuNeedsUpdate(_ menu:NSMenu) {
         menu.removeAllItems()
         menu.autoenablesItems=false
@@ -42,7 +50,18 @@ extension Desktop {
             let item=option(title,in:parent);item.submenu=m;item.isEnabled=true
             return m
         }
-        func quitItem(){option("退出奶蛙桌宠",#selector(quit)).keyEquivalent="q"}
+        func quitItem(){
+            let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
+            let (daily,active,ready)=MainActor.assumeIsolated {
+                (updates?.daily ?? true,updates?.started ?? test,updates?.canCheck ?? test)
+            }
+            option(ready ? "检查更新…":"正在检查更新…",#selector(checkForUpdates),
+                   enabled:!blocked && ready).toolTip="奶蛙桌宠 \(version)"
+            option("每天自动检查更新",#selector(toggleUpdateChecks),on:daily,
+                   enabled:active).toolTip="向 GitHub 检查新版本，仅在确认后下载和安装"
+            menu.addItem(.separator())
+            option("退出奶蛙桌宠",#selector(quit)).keyEquivalent="q"
+        }
         if blocked {
             option(fullScreenHidden ? "全屏中，桌宠已自动隐藏":"桌宠已休眠")
             menu.addItem(.separator())

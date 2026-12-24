@@ -30,7 +30,7 @@ xml="$stage/unpacked/Distribution"
 payloadFiles=("$payload"/Payload/*(DN))
 [[ "${#payloadFiles[@]}" == 1 ]]
 check_bundle "$payload/Payload/$title.app"
-/usr/bin/diff -qr "$product" "$payload/Payload/$title.app"
+/usr/bin/diff --no-dereference -qr "$product" "$payload/Payload/$title.app"
 echo 'PASS PKG platform, destination, app-only payload, no scripts and identical files'
 /usr/bin/hdiutil verify "$dmg"
 mkdir -p "$mountpoint"
@@ -40,7 +40,7 @@ mounted=1
 /usr/bin/cmp Packaging/安装说明.txt "$mountpoint/安装说明.txt"
 /usr/bin/ditto --norsrc --noextattr "$mountpoint/$title.app" "$stage/Applications/$title.app"
 check_bundle "$stage/Applications/$title.app"
-/usr/bin/diff -qr "$product" "$stage/Applications/$title.app"
+/usr/bin/diff --no-dereference -qr "$product" "$stage/Applications/$title.app"
 echo 'PASS DMG link, instructions and app copied from the read-only image'
 if [[ "${1:-}" == --desktop ]]; then
     "$stage/Applications/$title.app/Contents/MacOS/$executable" --test-desktop --interaction-test

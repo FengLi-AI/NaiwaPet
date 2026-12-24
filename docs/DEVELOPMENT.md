@@ -4,9 +4,9 @@
 
 ## 开发环境
 
-在 Apple 芯片 Mac 上使用 Xcode 的 macOS SDK。0.6.0 在 macOS 27.2.1、Swift 6.4.4 上实测，使用 Swift 5 语言模式，部署目标为 arm64 macOS 14。代码使用 macOS 15 引入的音频接口时会进行运行时版本检查，构建时请使用含该接口的较新 SDK。暂无 Intel 和 Windows 版本。
+在 Apple 芯片 Mac 上使用 Xcode 的 macOS SDK。0.7.0 在 macOS 27.2.1、Swift 6.4.4 上实测，使用 Swift 5 语言模式，部署目标为 arm64 macOS 14。代码使用 macOS 15 引入的音频接口时会进行运行时版本检查，构建时请使用含该接口的较新 SDK。暂无 Intel 和 Windows 版本。
 
-项目直接使用 `xcrun` 驱动编译器。无需 Xcode 工程、第三方 Swift 包、模型下载或网络服务。只有导出视频和进行媒体实播验证需要 FFmpeg。所有命令从仓库根目录执行。
+项目直接使用 `xcrun` 驱动编译器。无需 Xcode 工程。首次构建会从 GitHub 下载 [Sparkle 2.11.1](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.1)，每次构建都用 [Scripts/sparkle.zsh](../Scripts/sparkle.zsh) 内固定的 SHA-256 校验发行归档，再嵌入框架和许可文本。离线构建可事先把同一份归档放到 `.build/Dependencies/Sparkle-2.11.1.tar.xz`。只有导出视频和进行媒体实播验证需要 FFmpeg。所有命令从仓库根目录执行。
 
 ## 本地构建
 
@@ -56,6 +56,22 @@ zsh Scripts/verify-package.zsh
 - `Scripts/verify-package.zsh` 只读挂载 DMG，并在临时目录内展开 PKG。它会校验安装位置、架构、内置资源、签名和应用文件内容。追加 `--desktop` 可从两份包分别启动窗口自检，退出后清理临时目录。
 - 这些脚本不执行系统安装，也不使用开发者证书或 Apple 公证服务。不要把签名私钥、证书或公证凭据提交到仓库。
 
+## 应用内更新
+
+`PetUpdates` 使用 [Sparkle](https://sparkle-project.org/documentation/) 的调度、下载和安装服务。菜单的自动检查开关直接读写 Sparkle 的偏好，默认间隔为 86400 秒。应用只显示签名清单内的纯文本，不请求外部更新说明。更新包只接受本项目正式版本目录中指定名称的完整 DMG。已启用清单签名、应用标识校验和解压前验签，禁用后台自动安装、系统画像、PKG 更新与解压前密钥轮换。
+
+在有桌面会话的 Mac 上运行 `zsh Scripts/test-updates.zsh`。脚本用系统 Python 3 运行仅绑定本机回环地址的临时服务，用随机应用标识和一次性测试密钥创建两个测试版应用，实际验证更新发现、取消和跳过、错误签名、下载中断、替换、重启和偏好保留。该命令不会替换「应用程序」中的奶蛙。界面截图和请求路径保存在 `.build/Tests/Updates/`。常规窗口自检不启动更新服务。
+
+### 发布新的正式版本
+
+1. 同时递增 `Packaging/Info.plist` 中的三段版本号和整数构建号，保持应用标识、更新源和更新公钥不变。自行发行的分支应使用自己的标识、密钥和地址，同时调整 `UpdateDriver` 对更新包地址的检查。
+2. 执行 `zsh package.zsh`、`zsh Scripts/verify-package.zsh --desktop` 和上述独立更新测试。确认通过后，在持有更新私钥的 Mac 上运行 `zsh Scripts/sign-update.zsh "一句简短的版本更新说明"`。普通构建和测试无需发布私钥。
+3. 签名脚本核对钥匙串账户 `io.github.fengli-ai.NaiwaPet.updates` 对应的公钥，使用 Sparkle 的 `sign_update` 为完整 DMG 和 `dist/appcast.xml` 签名并验证。发布私钥应保存在本机钥匙串并另做安全备份。不要提交私钥，也不要对签名后的清单改字或重新格式化。
+4. 按 `v<版本号>` 创建 GitHub Release 草稿，同时上传同次构建生成的 DMG、PKG、`SHA256SUMS.txt`、`appcast.xml` 和演示视频。签名后若重新打包，需要重新验包、签名、替换整组附件。核对服务器返回的文件大小和 SHA-256 后，再将草稿发布为最新正式版。
+5. 下载 [最新版本清单](https://github.com/FengLi-AI/NaiwaPet/releases/latest/download/appcast.xml) 并与本地签名文件逐字节比对，核验 DMG 链接、签名和版本号。同步 README 和官网安装入口。保留历史版下载和标签。
+
+Sparkle 的更新密钥用于验证更新来源。当前应用仍使用本地临时签名，未使用 Apple Developer ID，也未公证。
+
 ## 可选窗口检查
 
 以下命令短暂显示桌宠或测试窗口。使用内存设置和模拟键盘，不申请输入监控权限，不写入个人设置。窗口照片仅包含自检程序自己的视图。真实全屏测试会短暂切换测试窗口所在的桌面空间。
@@ -96,6 +112,7 @@ zsh Scripts/readme-preview.zsh
 | [Sources/App](../Sources/App) | Desktop 管理桌宠生命周期，DesktopSettings 管理偏好和位置，PermissionGuide 与 PermissionWindow 管理首次启动和权限设置，Trial 提供试按和动作预览。 |
 | [Sources/Motion](../Sources/Motion) | Keybed 管理键区和落点，Director 选择动作，Rhythm 调度敲键，Theatre 负责图层组合。 |
 | [Sources/Platform](../Sources/Platform) | PermissionService 负责用户主动发起的授权和系统设置跳转。另含键盘、全屏、媒体、电量、音量和 MacBook 开合传感器。 |
+| [Sources/Updates](../Sources/Updates) | 检查更新、安装授权、更新进度与原生提醒窗口。 |
 | [Tests](../Tests) | 离线检查和可选的原生窗口测试。 |
 | [Tools](../Tools) | 动作缓存生成、演示时间线与章节。 |
 | [Packaging](../Packaging) | 应用元信息和安装向导内容。 |

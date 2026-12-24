@@ -2,6 +2,7 @@
 # Resolve paths at the script entry point before sourcing this file.
 set -euo pipefail
 export COPYFILE_DISABLE=1
+source Scripts/sparkle.zsh
 mkdir -p .build/{ModuleCache,Tests} dist
 info=Packaging/Info.plist
 plist_value() { /usr/bin/plutil -extract "$1" raw -o - "$info"; }
@@ -42,6 +43,9 @@ check_bundle() {
     /usr/bin/codesign --verify --strict --deep --verbose=2 "$bundle"
     /usr/bin/cmp "$info" "$bundle/Contents/Info.plist"
     [[ $(/usr/bin/lipo -archs "$bundle/Contents/MacOS/$executable") == arm64 ]]
+    [[ -s "$bundle/Contents/Resources/Sparkle-LICENSE.txt" ]]
+    [[ $(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - \
+        "$bundle/Contents/Frameworks/Sparkle.framework/Resources/Info.plist") == "$sparkle_version" ]]
     for file in "${assets[@]}" LICENSE ASSET-NOTICE.txt .build/Gestures.cels; do
         /usr/bin/cmp "$file" "$bundle/Contents/Resources/${file:t}"
     done

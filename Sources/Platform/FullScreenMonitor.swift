@@ -142,6 +142,7 @@ extension Desktop {
         setTooltip()
     }
     func freezeActivity() {
+        refreshUpdateVisibility()
         permissionGuide?.hideForFullScreen()
         dismissTip();stopObservers()
         timer?.invalidate();timer=nil
@@ -164,5 +165,6 @@ extension Desktop {
         } else {panel.orderFrontRegardless()}
         if let guide=permissionGuide {guide.present(activate:false)}
         else {presentWelcomeIfNeeded()}
+        refreshUpdateVisibility()
     }
 }

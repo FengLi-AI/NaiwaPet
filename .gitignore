@@ -13,6 +13,7 @@ xcuserdata/
 .env.*
 *.p12
 *.p8
+*.key
 *.provisionprofile
 *.mobileprovision
 *.keychain*

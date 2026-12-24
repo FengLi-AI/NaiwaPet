@@ -14,7 +14,7 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
     var size:CGFloat = 240
     var pinned=true
     var pilot=Pilot()
-    var trial:TrialWindow?
+    var trial:TrialWindow? { didSet { refreshUpdateVisibility() } }
     var previous=Mode.demo
     var priorToTrial=Mode.demo
     var suspended=false
@@ -32,7 +32,12 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
     var keyboardStatus=KeyboardStatus.idle
     var retryDelay=2.0
     var observing=false
-    var permissionGuide:PermissionWindow?
+    var permissionGuide:PermissionWindow? { didSet { refreshUpdateVisibility() } }
+    var updates:PetUpdates?
+    // All window transitions are synchronous on AppKit's main run loop.
+    func refreshUpdateVisibility() {
+        MainActor.assumeIsolated { updates?.driver.refreshVisibility() }
+    }
     var welcomePending=false
     var requestingMusic=false
     var musicNeedsHelp=false
@@ -131,6 +136,15 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
             switchTo(initial)
             showIfAllowed()
             if test {runTest()}
+            else {
+                let service=PetUpdates()
+                service.driver.canPresent={ [weak self] manual in
+                    guard let self=self,!self.blocked else{return false}
+                    return manual || (self.permissionGuide==nil && self.trial==nil)
+                }
+                service.driver.preferredScreen={ [weak self] in self?.panel?.screen }
+                updates=service
+            }
         } catch {
             if test {print(error);exit(3)}
             NSAlert(error:error).runModal()
@@ -138,6 +152,7 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
         }
     }
     func applicationWillTerminate(_ n:Notification) {
+        updates?.driver.dismissUpdateInstallation()
         permissionGuide?.dismissed=nil;permissionGuide?.close()
         dismissTip();fullScreen.stop();stopObservers();timer?.invalidate();closeHinge()
         NSWorkspace.shared.notificationCenter.removeObserver(self)

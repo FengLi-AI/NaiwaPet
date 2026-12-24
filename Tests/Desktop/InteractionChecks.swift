@@ -57,7 +57,10 @@ extension Desktop {
         menuNeedsUpdate(menu);menu.update()
         let top=menu.items.filter{!$0.isSeparatorItem}
         print("Menu",top.map{$0.title})
-        expect(top.count==10 && top.contains{$0.title.hasPrefix("权限设置")} && top.filter{$0.submenu != nil}.count==4,"main menu sections")
+        expect(top.count==12 && top.contains{$0.title.hasPrefix("权限设置")} && top.filter{$0.submenu != nil}.count==4,"main menu sections")
+        expect(menu.item(withTitle:"检查更新…")?.action == #selector(checkForUpdates) &&
+               menu.item(withTitle:"每天自动检查更新")?.action == #selector(toggleUpdateChecks) &&
+               updates == nil,"update actions without live networking in test mode")
         expect(!top.contains{$0.title.contains("慢动作") || $0.title.contains("日常")},"temporary modes only")
         let watch=top.first{$0.title.hasPrefix("媒体互动")}!.submenu!
         expect(watch.items.contains{$0.title.contains("Apple Music")},"automatic music option")
