@@ -140,7 +140,6 @@ function petPlayer() {
     clearPlayback()
   }
   function clearPlayback() {
-    drumming = false
     sequence++
     liftPose = -1
     clearTimeout(timer)
@@ -149,25 +148,60 @@ function petPlayer() {
       const v = playback
       playback = null
       v.onended = v.onerror = v.onprogress = v.ontimeupdate = null
-      v.pause()
-      v.removeAttribute('src')
-      v.load()
+      if (!drumming && !demo && !quiet() && v.ended && !v.error) {
+        v.currentTime = 0
+        intro = v
+      } else discard(v)
     }
+    drumming = false
     show(base)
+  }
+  function discard(video) {
+    video.pause()
+    video.removeAttribute('src')
+    video.load()
   }
   function idle(delay = 3800) {
     clearTimeout(timer)
-    if (!quiet() && !demo && !navigator.connection?.saveData) timer = setTimeout(() => play(), delay)
+    if (quiet() || demo || navigator.connection?.saveData) return
+    timer = setTimeout(() => {
+      if (quiet() || demo || liftPose >= 0) return
+      if (!intro && renderer()) {
+        intro = newClip('hero')
+        introStarted = performance.now()
+        idle(180)
+        return
+      }
+      // Keep WebKit's in-flight range request alive. A slow first visit
+      // still gets alternating native taps instead of a frozen poster.
+      if (
+        intro && !intro.error && intro.readyState < 3 &&
+        intro.networkState === HTMLMediaElement.NETWORK_LOADING &&
+        performance.now() - introStarted < 90000
+      ) {
+        if (quickReady()) {
+          strike(waitingHand)
+          waitingHand = 3 - waitingHand
+        } else idle(420)
+        return
+      }
+      play()
+    }, delay)
   }
   function finish() {
+    // Only the taps shown during loading need a shorter pause.
+    const waiting = Boolean(intro)
     if (drumming) stop()
     else clearPlayback()
-    idle()
+    idle(waiting ? 1050 : 3800)
   }
   // Timing alone drives the reaction. Keep no key names or text.
   const taps = []
   let drumming = false
   let readyDrum = null
+  let intro = null
+  let introStarted = 0
+  let waitingHand = 0
   let sheet = null
   let loadingSheet = false
   const quick = new Image()
@@ -306,8 +340,9 @@ function petPlayer() {
       playSheet()
       return
     }
-    const video = drum ? readyDrum || newClip('drum') : newClip('hero')
+    const video = drum ? readyDrum || newClip('drum') : intro || newClip('hero')
     if (drum) readyDrum = null
+    else intro = null
     playback = video
     video.onended = () => {
       if (current === sequence) finish()
@@ -469,6 +504,10 @@ function petPlayer() {
       paused = isPaused
       demo = isDemo
       if (changed || quiet()) stop()
+      if (intro && (quiet() || demo)) {
+        discard(intro)
+        intro = null
+      }
       if (!quiet()) {
         prepareQuick()
         if (demo) primeDrum()
