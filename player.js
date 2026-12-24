@@ -148,7 +148,7 @@ function petPlayer() {
     if (playback) {
       const v = playback
       playback = null
-      v.onended = v.onerror = null
+      v.onended = v.onerror = v.onprogress = v.ontimeupdate = null
       v.pause()
       v.removeAttribute('src')
       v.load()
@@ -342,12 +342,25 @@ function petPlayer() {
       fallback()
       return
     }
-    watchdog(drum ? 1150 : 9000)
+    // WebKit may spend several seconds fetching ranges before the first
+    // frame. Measure a stall, not the combined download and playing time.
+    if (!drum) {
+      let lastTime = 0
+      video.onprogress = () => {
+        if (video === playback && video.readyState < 3) watchdog(20000)
+      }
+      video.ontimeupdate = () => {
+        if (video !== playback || video.currentTime <= lastTime) return
+        lastTime = video.currentTime
+        watchdog(12000)
+      }
+    }
+    watchdog(drum ? 1150 : 20000)
     video
       .play()
       .then(() => {
         if (current === sequence) {
-          if (drum) watchdog(4500)
+          watchdog(drum ? 4500 : 12000)
           frame()
         }
       })
