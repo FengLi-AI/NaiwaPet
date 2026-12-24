@@ -2,6 +2,7 @@ import AppKit
 
 // No TCC calls, application launches or changes to the real system settings.
 final class LocalPermissions:PermissionService {
+    var settingsFrame:CGRect?
     var musicRunning=false
     var allowLaunch=true
     var accessible=true

@@ -59,6 +59,17 @@ final class PermissionWindow:NSWindow {
     var recovering=false,repairing=false,repairFailed=false
     var sentInput=false,inputOpenFailed=false,musicOpenFailed=false
     private var heartbeat:Timer?
+    private(set) var dragHelp:InputDragPanel?
+    func offerDragHelp() {
+        guard !finished,dragHelp==nil else{return}
+        let url=Bundle.main.bundleURL
+        guard url.isFileURL,url.pathExtension=="app",FileManager.default.fileExists(atPath:url.path) else{return}
+        let panel=InputDragPanel(application:url)
+        panel.dismissed={ [weak self] in self?.dragHelp=nil }
+        panel.dropped={ [weak self] in self?.poll?() }
+        dragHelp=panel
+    }
+    func stopDragHelp(){dragHelp?.close()}
     private var activityUntil = -1.0
     // A transient confirmation from the live listener, never the local trial
     // or the aggregate counter. Keep no key identity, text or input log.
@@ -164,7 +175,7 @@ final class PermissionWindow:NSWindow {
         switch input {
         case .missing:
             inputStatus.stringValue=live ? "按键区跟打 · 待开启":"当前只跟节奏"
-            inputText.stringValue=route+"\n只在本机判断键区，不读取文字，不保存按键。跳过也能跟节奏。"
+            inputText.stringValue=route+"\n列表里没有奶蛙时，可直接拖入浮窗图标。只判断键区，不读取或保存文字。"
             primary.title="打开输入监控…"
         case .recovery:
             let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String
@@ -173,7 +184,10 @@ final class PermissionWindow:NSWindow {
             primary.title="打开输入监控…"
         case .waiting,.manual,.repairFailed:
             inputStatus.stringValue=input == .waiting ? "等待当前版本授权":input == .manual ? "请手动打开设置":"请手动重新添加"
-            inputText.stringValue=route+"\n若已打开，点「−」移除奶蛙，再用「+」添加「应用程序」中的奶蛙桌宠，然后退出并重新打开。"
+            let help=input == .repairFailed ?
+                "点「−」移除旧条目，再打开设置，把浮窗里的奶蛙拖进列表。按系统提示退出并重开。":
+                "列表里没有奶蛙？把浮窗图标拖进列表。若拖不进，点「＋」再拖入选择窗口。按系统提示退出并重开。"
+            inputText.stringValue=route+"\n"+help
             primary.title="再去系统设置…"
         case .repairing:
             inputStatus.stringValue="正在修复"
@@ -314,6 +328,7 @@ final class PermissionWindow:NSWindow {
         }
     }
     func hideForFullScreen() {
+        dragHelp?.orderOut(nil)
         clearExpiredActivity(at:.infinity)
         heartbeat?.invalidate();heartbeat=nil;orderOut(nil)
     }
@@ -332,6 +347,7 @@ final class PermissionWindow:NSWindow {
     }
     override func close() {
         guard !finished else{return}
+        stopDragHelp()
         finished=true;heartbeat?.invalidate();heartbeat=nil
         let finish=dismissed
         dismissed=nil;poll=nil;repairAction=nil;keyboardAction=nil;musicAction=nil;musicRetry=nil;recheck=nil;trial=nil

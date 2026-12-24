@@ -10,6 +10,7 @@ enum PrivacyPane:String {
 // separate implementation so they never issue real authorization requests.
 protocol PermissionService:AnyObject {
     var musicRunning:Bool {get}
+    var settingsFrame:CGRect? {get}
     func requestInput()
     func confirmRepair(for window:NSWindow,completion:@escaping(Bool)->Void)
     func resetInput(_ completion:@escaping(Bool)->Void)
@@ -20,6 +21,23 @@ protocol PermissionService:AnyObject {
 
 final class SystemPermissions:PermissionService {
     var musicRunning:Bool {MediaMonitor.musicPID != nil}
+    // Match only the frontmost System Settings window's geometry. No screen
+    // recording, accessibility permission, window titles or UI scripting.
+    var settingsFrame:CGRect? {
+        guard let app=NSWorkspace.shared.frontmostApplication,
+              app.bundleIdentifier=="com.apple.systempreferences",
+              let top=NSScreen.screens.first?.frame.maxY,
+              let windows=CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],
+                                                     kCGNullWindowID) as? [[String:Any]] else{return nil}
+        for row in windows {
+            guard (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value==app.processIdentifier,
+                  (row[kCGWindowLayer as String] as? NSNumber)?.intValue==0,
+                  let bounds=row[kCGWindowBounds as String] as? NSDictionary,
+                  let r=CGRect(dictionaryRepresentation:bounds),r.width>=400,r.height>=240 else{continue}
+            return CGRect(x:r.minX,y:top-r.maxY,width:r.width,height:r.height)
+        }
+        return nil
+    }
     func requestInput() {
         if !CGPreflightListenEventAccess() {_=CGRequestListenEventAccess()}
     }

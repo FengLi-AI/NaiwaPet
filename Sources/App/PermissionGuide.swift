@@ -104,10 +104,19 @@ extension Desktop {
         }
         return .request
     }
+    @objc func updateDragHelp() {
+        if permissionGuide?.dragHelp != nil {refreshPermissionGuide()}
+    }
     func refreshPermissionGuide() {
         guard let guide=permissionGuide,!blocked else{return}
-        guide.update(input:inputGuideState,music:musicGuideState,inTrial:trial != nil,
+        let input=inputGuideState
+        guide.update(input:input,music:musicGuideState,inTrial:trial != nil,
                      live:wantsLive,automatic:mediaChoice == .automatic)
+        if let helper=guide.dragHelp {
+            if wantsLive && [.waiting,.manual,.repairFailed].contains(input) {
+                helper.align(to:guide.isVisible ? permissions.settingsFrame:nil)
+            } else {guide.stopDragHelp()}
+        }
     }
     private func configureInput() {
         guard let guide=permissionGuide,!blocked else{return}
@@ -124,6 +133,7 @@ extension Desktop {
                 permissions.requestInput()
             }
             if !zones.permitted && !blocked {
+                guide.offerDragHelp()
                 guide.inputOpenFailed = !permissions.openSettings(.keyboard)
             }
         }

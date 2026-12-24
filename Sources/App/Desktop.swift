@@ -133,6 +133,10 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
             for name in [NSWorkspace.didWakeNotification,NSWorkspace.screensDidWakeNotification] {
                 center.addObserver(self,selector:#selector(wake),name:name,object:nil)
             }
+            if !test {
+                center.addObserver(self,selector:#selector(updateDragHelp),
+                                   name:NSWorkspace.didActivateApplicationNotification,object:nil)
+            }
             let initial:Mode=test && !usesTestPreferences ? .demo:defaults.initialMode
             if !test {fullScreen.begin{[weak self] in self?.setFullScreen($0)}}
             switchTo(initial)

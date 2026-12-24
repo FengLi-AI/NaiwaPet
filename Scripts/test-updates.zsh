@@ -6,7 +6,10 @@ cd "${0:A:h:h}"
 source Scripts/environment.zsh
 source Scripts/appcast.zsh
 ensure_sparkle
-stage=$(/usr/bin/mktemp -d "$PWD/.build/Upgrade.XXXXXXXX")
+# The relaunched disposable host must not ask for Documents or Desktop access
+# when the project happens to live inside one of those protected directories.
+stage=$(/usr/bin/mktemp -d -t NaiwaUpgrade)
+stage=${stage:A}
 bundle="local.NaiwaUpdateProbe.$(/usr/bin/uuidgen)"
 server=""
 cleanup() {
@@ -45,16 +48,16 @@ cp Assets/NaiwaPet.icns "$test_app/Contents/Resources/"
 /usr/bin/codesign --force -s - "$test_app"
 /usr/bin/ditto --norsrc --noextattr "$test_app" "$stage/disk/UpdateProbe.app"
 /usr/bin/plutil -replace CFBundleShortVersionString -string 0.7.1 "$stage/disk/UpdateProbe.app/Contents/Info.plist"
-/usr/bin/plutil -replace CFBundleVersion -string 10 "$stage/disk/UpdateProbe.app/Contents/Info.plist"
+/usr/bin/plutil -replace CFBundleVersion -string 11 "$stage/disk/UpdateProbe.app/Contents/Info.plist"
 /usr/bin/codesign --force -s - "$stage/disk/UpdateProbe.app"
 ln -s /Applications "$stage/disk/Applications"
 image="$stage/NaiwaPet-0.7.1-macos-arm64.dmg"
 /usr/bin/hdiutil create -quiet -srcfolder "$stage/disk" -volname UpdateProbe -fs HFS+ -format UDZO -nospotlight "$image"
 sign_update=("$sparkle/bin/sign_update" --ed-key-file "$stage/test.key")
 notes="新增应用内检查更新。试试 Q & P，看看奶蛙换手。"
-write_appcast "$stage/offer.xml" "$image" "$bundle" 0.7.1 10 14.0 "$base" "$notes"
-write_appcast "$stage/other.xml" "$image" "$bundle.Other" 0.7.1 10 14.0 "$base" "$notes"
-write_appcast "$stage/elsewhere.xml" "$image" "$bundle" 0.7.1 10 14.0 "$base/other" "$notes"
+write_appcast "$stage/offer.xml" "$image" "$bundle" 0.7.1 11 14.0 "$base" "$notes"
+write_appcast "$stage/other.xml" "$image" "$bundle.Other" 0.7.1 11 14.0 "$base" "$notes"
+write_appcast "$stage/elsewhere.xml" "$image" "$bundle" 0.7.1 11 14.0 "$base/other" "$notes"
 write_appcast "$stage/current.xml" "$image" "$bundle" 0.7.0 9 14.0 "$base" "$notes"
 : > "$stage/requests"
 for scenario in disabled disabled-again recent scheduled disable-during-offer background-error background-current automatic current \
@@ -64,12 +67,20 @@ for scenario in disabled disabled-again recent scheduled disable-during-offer ba
     : > "$stage/result"
     "$binary"
     # The original process exits before the new application is launched.
-    for n in {1..200}; do [[ -s "$stage/result" ]] && break; sleep 0.1; done
+    # Launch Services can take longer on a cold relaunch. Record which build
+    # reached disk to distinguish an install failure from a launch timeout.
+    for n in {1..600}; do
+        [[ -s "$stage/result" ]] && break
+        if (( n % 100 == 0 )); then
+            echo "Waiting for $scenario result, installed build $(/usr/bin/plutil -extract CFBundleVersion raw -o - "$plist")"
+        fi
+        sleep 0.1
+    done
     [[ "$(<"$stage/result")" == OK ]] || { echo "FAIL $scenario $(<"$stage/result")"; exit 1; }
     if [[ "$scenario" != install ]]; then
         [[ "$(/usr/bin/plutil -extract CFBundleVersion raw -o - "$plist")" == 9 ]]
     else
-        [[ "$(/usr/bin/plutil -extract CFBundleVersion raw -o - "$plist")" == 10 ]]
+        [[ "$(/usr/bin/plutil -extract CFBundleVersion raw -o - "$plist")" == 11 ]]
     fi
     /usr/bin/codesign --verify --deep --strict "$test_app"
     echo "PASS $scenario"

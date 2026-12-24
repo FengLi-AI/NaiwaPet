@@ -75,14 +75,70 @@ extension Desktop {
         setup.appearance=NSAppearance(named:.aqua)
         expect(setup.inputState == .recovery && !setup.repair.isHidden,"upgrade recovery entry")
         shot(surface,"setup-recovery",0xfafafc,2)
+        expect(setup.dragHelp==nil,"no floating panel before choosing setup")
         access.accessible=false
         setup.primary.performClick(nil)
         expect(access.requested==1 && access.panes==[.keyboard] && setup.inputState == .manual,"manual fallback for a failed settings URL")
+        expect(setup.dragHelp?.isVisible==false,"do not cover other apps")
         access.accessible=true
+        access.settingsFrame=CGRect(x:safe.midX-356,y:safe.midY-270,width:712,height:540)
         setup.primary.performClick(nil)
         expect(access.requested==1 && access.panes==[.keyboard,.keyboard] && setup.inputState == .waiting,"never spam system requests")
         expect(wantsLive && pilot.mode == .beat && !mock.listening,"declining keeps fallback")
         shot(surface,"setup-wait",0xfafafc,2)
+        guard let floating=setup.dragHelp,let dragSurface=floating.contentView else{
+            expect(false,"missing drag helper");return
+        }
+        expect(floating.isVisible && !floating.canBecomeKey && !floating.canBecomeMain && floating.level == .floating,"floating without focus theft")
+        let activeURL=Bundle.main.bundleURL
+        let tile=floating.tile
+        expect(tile.applicationURL==activeURL && activeURL.pathExtension=="app","exact running application")
+        let writer=tile.dragItem(at:CGPoint(x:44,y:44)).item as! NSURL
+        let board=NSPasteboard.withUniqueName()
+        expect(board.writeObjects([writer]),"file writer")
+        let files=board.readObjects(forClasses:[NSURL.self],options:[.urlReadingFileURLsOnly:true]) as? [URL]
+        board.releaseGlobally()
+        expect(files==[activeURL],"a single real application URL")
+        let ops=InputAppTile.operations(.outsideApplication)
+        expect(ops.contains(.copy) && !ops.contains(.move) && !ops.contains(.delete) &&
+               InputAppTile.operations(.withinApplication).isEmpty,"no move or delete")
+        floating.appearance=NSAppearance(named:.aqua)
+        shot(dragSurface,"drag-app",0xf6f6f6,2)
+        floating.appearance=NSAppearance(named:.darkAqua)
+        shot(dragSurface,"drag-dark",0x28282b,2)
+        floating.appearance=NSAppearance(named:.aqua)
+        tile.finished?(false)
+        expect(floating.instruction.stringValue.contains("＋") && floating.isVisible,"cancel shows alternative")
+        tile.finished?(true)
+        expect(floating.instruction.stringValue.contains("开关") && floating.isVisible &&
+               setup.inputState == .waiting && access.requested==1,"drag completion does not imply access")
+        for screen in NSScreen.screens {
+            let area=screen.visibleFrame,size=floating.frame.size
+            for x in [area.minX,area.midX-325,area.maxX-650] {
+                let frame=CGRect(x:x,y:area.midY-265,width:650,height:530)
+                let placement=InputDragPanel.placement(by:frame,area:area,size:size)
+                let list=frame.divided(atDistance:245,from:.minXEdge).remainder
+                expect(area.contains(placement) && !placement.intersects(list),"keep input list visible")
+                access.settingsFrame=frame;setup.poll?()
+                expect(floating.frame==placement,"position next to pane on correct screen")
+            }
+            let placed=InputDragPanel.placement(by:area,area:area,size:size)
+            expect(area.contains(placed) && placed.maxX<area.minX+245,"maximised pane leaves list clear")
+        }
+        let settings=access.settingsFrame
+        access.settingsFrame=nil;updateDragHelp()
+        expect(!floating.isVisible && setup.dragHelp===floating,"hide when switching apps")
+        access.settingsFrame=settings;updateDragHelp()
+        expect(floating.isVisible,"return to system settings")
+        setFullScreen(true)
+        expect(!floating.isVisible,"no floating pane in fullscreen")
+        setFullScreen(false);setup.poll?()
+        expect(floating.isVisible,"helper on return to settings")
+        floating.close();setup.poll?()
+        expect(setup.dragHelp==nil && !floating.isVisible,"user dismisses once")
+        setup.primary.performClick(nil)
+        expect(setup.dragHelp?.isVisible==true && access.requested==1,"reopen without a second permission request")
+        print("PASS native app file drag, no move/delete, safe fallback, positioning, focus, dismissal and full screen")
         func checkBounds(_ parent:NSView) {
             let buttons=parent.subviews.compactMap{$0 as? NSButton}.filter{!$0.isHidden}
             for (i,b) in buttons.enumerated() {
@@ -113,7 +169,7 @@ extension Desktop {
         expect(access.resets==1 && access.requested==1 && setup.inputState == .repairFailed,"manual fallback on reset failure")
         access.resetOK=true
         setup.repair.performClick(nil)
-        expect(access.resets==2 && access.requested==2 && access.panes.count==3 && setup.inputState == .waiting,"one new request per successful repair")
+        expect(access.resets==2 && access.requested==2 && access.panes.count==4 && setup.inputState == .waiting,"one new request per successful repair")
         setup.check.performClick(nil)
         expect(access.requested==2 && access.resets==2,"manual check is passive")
         access.onConfirmation={mock.permitted=true}
@@ -123,6 +179,7 @@ extension Desktop {
         mock.permitted=true
         mock.openSucceeds=false
         setup.check.performClick(nil)
+        expect(setup.dragHelp==nil,"dismiss floating help when access granted, even before tap connection")
         expect(keyboardStatus == .reconnecting && setup.inputState == .reconnecting && !mock.listening,"TCC is not a connection")
         mock.openSucceeds=true
         setup.primary.performClick(nil)
