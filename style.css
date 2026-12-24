@@ -1385,3 +1385,39 @@ html.reduced {
     animation: none;
   }
 }
+
+/* Keep the download choices in reach on short screens. */
+@media (max-height: 795px) {
+  .guide-inner {
+    padding-block: 22px;
+  }
+  .guide-inner .badge {
+    display: none;
+  }
+  .guide-inner h2 {
+    margin: 0 42px 6px 0;
+    font-size: 23px;
+  }
+  .guide-inner ol {
+    margin-block: 14px;
+  }
+  .guide-inner li {
+    margin-top: 10px;
+  }
+  .guide-inner p {
+    line-height: 1.55;
+  }
+  .guide-inner .trust {
+    padding-top: 12px;
+  }
+  .guide-inner .files {
+    display: flex;
+    width: 100%;
+    position: sticky;
+    bottom: 0;
+    background: #fffef9;
+    padding-block: 12px;
+    margin-block: 2px -12px;
+    box-shadow: 0 -8px 12px #fffef9;
+  }
+}

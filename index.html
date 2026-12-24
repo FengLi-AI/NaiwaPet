@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#ffdf42">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="preload" as="image" href="media/base.webp?v=0.6.0" fetchpriority="high">
-  <link rel="stylesheet" href="style.css?v=0.6.0">
+  <link rel="stylesheet" href="style.css?v=0.7.0">
   <script defer src="media/zones.js?v=0.6.0"></script>
   <script defer src="player.js?v=0.6.0-4"></script>
   <script defer src="site.js?v=0.6.0"></script>
@@ -59,11 +59,11 @@
           <h1 id="headline"><span>你打字，</span><span>它也打字<span class="stop">。</span></span></h1>
           <p class="description">住在 Mac 桌角的奶蛙，<br>陪你敲键盘、听歌，也陪你追剧。</p>
           <div class="action">
-            <a href="https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.6.0/NaiwaPet-0.6.0-macos-arm64.dmg" class="download" aria-label="下载奶蛙桌宠 macOS 版，DMG 安装包">
+            <a href="https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.7.0/NaiwaPet-0.7.0-macos-arm64.dmg" class="download" aria-label="下载奶蛙桌宠 macOS 版，DMG 安装包">
               <svg class="ico apple" aria-hidden="true"><use href="#apple"/></svg>下载 macOS 版
               <svg class="ico arrow" aria-hidden="true"><use href="#download"/></svg>
             </a>
-            <p class="system">v0.6.0<i></i>Apple 芯片<i></i>macOS 14+</p>
+            <p class="system">v0.7.0<i></i>Apple 芯片<i></i>macOS 14+</p>
           </div>
         </div>
         <div class="stand-anchor hero-space" aria-hidden="true"></div>
@@ -81,7 +81,7 @@
             <div class="seat"><button type="button" data-key="Q" aria-label="试按 Q，奶蛙用左手" aria-keyshortcuts="Q"><span>Q</span></button></div>
             <div class="seat"><button type="button" data-key="P" aria-label="试按 P，奶蛙用右手" aria-keyshortcuts="P"><span>P</span></button></div>
           </div>
-          <a class="again" href="https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.6.0/NaiwaPet-0.6.0-macos-arm64.dmg">下载 macOS 版<svg class="ico" aria-hidden="true"><use href="#download"/></svg></a>
+          <a class="again" href="https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.7.0/NaiwaPet-0.7.0-macos-arm64.dmg">下载 macOS 版<svg class="ico" aria-hidden="true"><use href="#download"/></svg></a>
         </div>
       </div>
       <footer>
@@ -112,16 +112,17 @@
       <button type="button" class="close" aria-label="关闭安装指南"><svg class="ico" aria-hidden="true"><use href="#cross"/></svg></button>
       <svg class="badge" aria-hidden="true"><use href="#mark"/></svg>
       <h2 id="guide-title">把奶蛙带回桌面</h2>
-      <p class="require">适用于 Apple 芯片 Mac，需 macOS 14 或更高版本。</p>
+      <p class="require">适用于 Apple 芯片 Mac，需 macOS 14+。</p>
       <ol>
-        <li><strong>安装应用</strong><p>打开 DMG，把「奶蛙桌宠」拖进「应用程序」。升级时请先退出旧版。</p></li>
-        <li><strong>开启键区跟打</strong><p>从「应用程序」启动奶蛙，按引导开启「输入监控」。跳过也能跟随打字节奏。Apple Music 自动化可选。</p></li>
-        <li><strong>找回奶蛙</strong><p>全屏时奶蛙会藏起来。回到普通桌面，点菜单栏的耳机图标，可以改设置或把奶蛙移回右下角。</p></li>
+        <li><strong>安装应用</strong><p>打开 DMG，将奶蛙拖进「应用程序」。v0.6.0 及更早版本先退出再替换。</p></li>
+        <li><strong>开启键区跟打</strong><p>启动后按引导开启「输入监控」。跳过也能跟节奏。Apple Music 自动化可选。</p></li>
+        <li><strong>以后怎么更新</strong><p>默认每天向 GitHub 检查一次，有新版时点「更新并重启」。在耳机菜单可手动检查或关闭自动检查。</p></li>
+        <li><strong>找回奶蛙</strong><p>全屏时奶蛙会隐藏。退出全屏后，点菜单栏耳机图标可把它移回右下角。</p></li>
       </ol>
-      <p class="trust">此版本使用本地临时签名，未经 Apple 公证。若系统无法验证开发者，请先核对<a href="https://github.com/FengLi-AI/NaiwaPet/releases/tag/v0.6.0" target="_blank" rel="noopener noreferrer">发布来源</a>，再参考 <a href="https://support.apple.com/zh-cn/102445" target="_blank" rel="noopener noreferrer">Apple 安全说明</a>。</p>
+      <p class="trust">应用使用本地临时签名，未经 Apple 公证。若无法验证开发者，请核对<a href="https://github.com/FengLi-AI/NaiwaPet/releases/tag/v0.7.0" target="_blank" rel="noopener noreferrer">发布来源</a>，再参考 <a href="https://support.apple.com/zh-cn/102445" target="_blank" rel="noopener noreferrer">Apple 安全说明</a>。</p>
       <div class="files">
-        <a href="https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.6.0/NaiwaPet-0.6.0-macos-arm64.dmg" class="download">下载 DMG<svg class="ico arrow" aria-hidden="true"><use href="#download"/></svg></a>
-        <a href="https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.6.0/NaiwaPet-0.6.0-macos-arm64.pkg" class="textlink">下载 PKG</a>
+        <a href="https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.7.0/NaiwaPet-0.7.0-macos-arm64.dmg" class="download">下载 DMG<svg class="ico arrow" aria-hidden="true"><use href="#download"/></svg></a>
+        <a href="https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.7.0/NaiwaPet-0.7.0-macos-arm64.pkg" class="textlink">下载 PKG</a>
       </div>
     </div>
   </dialog>
