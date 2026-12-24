@@ -139,7 +139,7 @@ import CoreGraphics
         let release=music.step(10.26)
         check(abs(release.face.y-whileTyping.face.y)<0.1 && release.acting.shoulder==0,"music snap")
         print("PASS downward nod, excursion",String(format:"x %.1f y %.1f, shoulder delay %.3f s",dx,dy,Double(b-a)/48))
-        for speed in [1,3,5,6,9,12,20] {
+        for speed in [1,3,5,6,9,12,20,25,32,45] {
             var p=make()
             let seconds=Double(speed<6 ? 64:16)
             var early = -1.0,heavy=0.0,lift=0.0
@@ -168,13 +168,43 @@ import CoreGraphics
                 }
             }
             if speed<6 {check(early>=59.99 && early<61.1,"early or late long press \(speed) \(early)")}
-            else {check(early>=2.7 && early<3.18,"missed rapid press \(speed) \(early)")}
+            else {check(abs(early-11/Double(speed))<0.02,"missed rapid press \(speed) \(early)")}
             check(heavy>0.9 && lift>66 && maxGap<5.1,"drumming \(speed) \(heavy) lift \(lift) gap \(maxGap)")
             for i in 0...36 {_=p.step(seconds+Double(i)/60)}
             let done=p.director.nowPlaying
             check(done == .wrist || done == .stare,"missed reaction after burst, \(speed) \(String(describing:done))")
             print(String(format:"PASS %2d hits/s first burst %.2fs high %.1fpx gap %.2f",speed,early,lift,maxGap))
         }
+        for mode in [Mode.live,.beat,.trial] {
+            var rapid=make()
+            rapid.set(mode,at:0)
+            for i in 0..<12 {
+                let t=Double(i)*0.08
+                if mode == .beat {rapid.plainTap(t)} else {rapid.tap(.qw,t,manual:mode == .trial)}
+                _=rapid.step(t)
+                check(rapid.director.finishBurst == (i==11),"threshold in \(mode)")
+            }
+            var clenched=false
+            var sides=Set<String>()
+            for frame in 0...60 {
+                let state=rapid.step(0.88+Double(frame)/60)
+                if state.face.features.drawing == .pose(.clench) {clenched=true}
+                if frame>15 && state.far.strike>0.5 {sides.insert("far")}
+                if frame>15 && state.near.strike>0.5 {sides.insert("near")}
+            }
+            check(clenched && sides.count==2 && rapid.director.nowPlaying == .wrist,"short burst must be visible in \(mode)")
+            check(rapid.director.inputTimes.count==12 && rapid.director.lastKey==0.88,"flourish is not keyboard input")
+            for i in 0..<20 {rapid.plainTap(2.0+Double(i)*0.08)}
+            check(!rapid.director.finishBurst,"cooldown")
+            for i in 0..<12 {rapid.plainTap(10+Double(i)*0.08)}
+            check(rapid.director.finishBurst,"cooldown expired")
+        }
+        var separated=make()
+        for start in [1.0,2.1,3.2] {
+            for i in 0..<6 {separated.plainTap(start+Double(i)*0.04)}
+        }
+        check(!separated.director.finishBurst && separated.director.inputTimes.count==6,"short separated phrases")
+        print("PASS short 12-hit flourish, full clench, alternating hands, cooldown, gaps and three input modes")
         var p=make()
         for i in 0..<3 {p.tap(.erase,Double(i)*0.4);_=p.step(Double(i)*0.4)}
         check(p.director.nowPlaying == .delete,"backspace")

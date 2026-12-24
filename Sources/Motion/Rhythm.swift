@@ -114,11 +114,11 @@ struct Pilot {
         director.reset(now)
         mode=m;clock=now+0.38;previous=now;nextBlink=now+1.60;nextLook=now+1.2
     }
-    mutating func tap(_ z:Zone, _ now:Double, manual:Bool=false,scripted:Bool=false) {
+    mutating func tap(_ z:Zone, _ now:Double, manual:Bool=false,scripted:Bool=false,hits:Int=1) {
         if (mode.observes && !readyForInput) || mode == .rest || director.dragged {return}
         intent=VideoPointer()
         director.glanceAtPointer = -100
-        if !scripted && (mode.observes || manual) {director.typed(z,now,known:mode == .live || mode == .trial)}
+        if !scripted && (mode.observes || manual) {director.typed(z,now,known:mode == .live || mode == .trial,hits:hits)}
         if manual {clock=now+1.6;showcaseSpace=false}
         let period:Double
         if scripted {period=0.158} else {switch mode {
@@ -136,9 +136,24 @@ struct Pilot {
         }
         lastHit=now;recent=z;lastMove = -100;lastClick = -100;waitingClick=false
     }
-    mutating func plainTap(_ now:Double) {
+    mutating func plainTap(_ now:Double,hits:Int=1) {
         let s:[Zone]=[.asRow,.hj,.rt,.lRow,.qw,.nm,.fg,.yu,.zc,.op]
-        let z=s[rhythmIndex%s.count];rhythmIndex+=1;tap(z,now,manual:true)
+        let z=s[rhythmIndex%s.count];rhythmIndex+=1;tap(z,now,manual:true,hits:hits)
+    }
+    // Finish one short flourish if typing stops just as the reaction starts.
+    // These are pose changes only. Never enqueue input or extend the reaction.
+    private var lastAccent = -100.0
+    private var accentOnFarSide=false
+    private mutating func finishDrum(_ t:Double) {
+        guard (mode.observes || mode == .trial),readyForInput,director.finishBurst,
+              director.current==nil,!director.dragged,!director.previewing,
+              director.lastInteraction==director.lastKey,t-director.lastKey>0.21,
+              t-director.burst<0.65,t-lastAccent>=0.102 else{return}
+        if lastAccent<director.burst {accentOnFarSide=recent?.side == .near}
+        else {accentOnFarSide.toggle()}
+        if accentOnFarSide {farStrike.hit(.rt,t,period:0.153)}
+        else {nearStrike.hit(.hj,t,period:0.153)}
+        lastAccent=t
     }
     mutating func clearPointer() {
         intent=VideoPointer()
@@ -262,6 +277,7 @@ struct Pilot {
             nearStrike=Strike(.near);farStrike=Strike(.far)
             padLevel=0;lastMove = -100;lastHit = -100;lastClick = -100;waitingClick=false
         }
+        finishDrum(t)
         let fast=mode.observes
         let l=farStrike.sample(t,fast:fast)
         let r=nearStrike.sample(t,fast:fast)

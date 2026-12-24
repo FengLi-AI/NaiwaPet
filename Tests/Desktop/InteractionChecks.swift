@@ -5,6 +5,7 @@ import QuartzCore
 // any macOS permission, and without creating a session input monitor.
 final class LocalKeyboard:KeyboardSource {
     var permitted=false
+    var secure=false
     var listening=false
     var openSucceeds=true
     private(set) var attempts=0
@@ -405,7 +406,7 @@ extension Desktop {
                     try defaults.fixture().write(to:Self.sessionFixture,options:.atomic)
                     print("PASS saved isolated session from pid",getpid(),"screen",screen.frame.size,"frame",panel.frame,"paused angle",pilot.angle,"future target",preset)
                 } else {
-                    expect(defaults.bool(forKey:"permissionGuideSeen") && !welcomePending && permissionGuide==nil,"guide dismissed across restart")
+                    expect(defaults.bool(forKey:"permissionGuideSeen") && welcomePending && permissionGuide==nil,"lost connection recovery deferred while paused")
                     expect(panel.frame.origin==position && panel.screen==screen && panel.frame.width==300,"restore position \(panel.frame)")
                     expect(pilot.mode == .rest && pet.still && !observing && timer==nil && !mock.listening,"relaunch retains pause")
                     expect(pilot.angle==40 && preset==120 && !followLid,"paused angle vs new angle")
@@ -415,7 +416,11 @@ extension Desktop {
                     toggle()
                     expect(pilot.targetAngle==120,"new angle applies only on resume")
                     sampleHinge(120)
-                    expect(permissionGuide==nil,"still no repeat prompt on resume")
+                    presentWelcomeIfNeeded()
+                    expect(permissionGuide?.inputState == .recovery && !welcomePending,"lost access shown once after resume")
+                    permissionGuide?.done.performClick(nil)
+                    presentWelcomeIfNeeded()
+                    expect(permissionGuide==nil && !defaults.needsWelcome(inputAllowed:false),"no nag after skip")
                     expect(keyboardStatus == .waiting && pilot.mode == .beat && pilot.director.scene == .video,"pending follow with video")
                     mock.permitted=true;refreshKeyboard(CACurrentMediaTime(),force:true)
                     expect(keyboardStatus == .connected && pilot.mode == .live && mock.listening,"resume with permission")

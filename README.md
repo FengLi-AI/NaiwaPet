@@ -2,13 +2,15 @@
 
 奶蛙戴着耳机，坐在 Mac 的桌面一角。你打字，它也敲键盘。你追剧，它抱起胳膊，偶尔点头，偶尔捧腹大笑。切到全屏，它就自动藏起来。
 
-**[访问官网](https://fengli-ai.github.io/NaiwaPet/)**　·　**[下载 DMG](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.7.0/NaiwaPet-0.7.0-macos-arm64.dmg)**　·　[PKG 安装向导](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.7.0/NaiwaPet-0.7.0-macos-arm64.pkg)　·　[50 秒演示](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.7.0/NaiwaPet-demo.mp4)　·　[全部版本](https://github.com/FengLi-AI/NaiwaPet/releases)
+**[访问官网](https://fengli-ai.github.io/NaiwaPet/)**　·　**[下载 DMG](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.7.1/NaiwaPet-0.7.1-macos-arm64.dmg)**　·　[PKG 安装向导](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.7.1/NaiwaPet-0.7.1-macos-arm64.pkg)　·　[50 秒演示](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.7.1/NaiwaPet-demo.mp4)　·　[全部版本](https://github.com/FengLi-AI/NaiwaPet/releases)
 
 [![奶蛙跟着打字，扶耳听歌，抱臂陪看，捧腹大笑](docs/media/preview.gif)](https://github.com/FengLi-AI/NaiwaPet/releases/latest)
 
 **Apple 芯片 Mac · macOS 14 或更高版本**　｜　Swift + AppKit　｜　本地运行，无需账号
 
 ## 版本更新
+
+**[v0.7.1](https://github.com/FengLi-AI/NaiwaPet/releases/tag/v0.7.1)**　修复升级后输入监控未接通却不再提示的问题，新增「修复授权」。快速连敲更容易触发「疯狂打字」。
 
 **[v0.7.0](https://github.com/FengLi-AI/NaiwaPet/releases/tag/v0.7.0)**　新增「检查更新」。有新版本时，点「更新并重启」即可完成升级。
 
@@ -22,9 +24,9 @@
 2. **从「应用程序」启动。** 第一次打开时，在引导页点「打开输入监控…」，按提示允许「奶蛙桌宠」。新安装默认按键区跟打。选「稍后设置」也能跟着打字节奏敲键。
 3. **试试左右手。** 在引导页或双击奶蛙打开「试按键区」，依次按 **Q、A、Z、P**。前三个键让近侧的手换排，最后一个键会换手。试按无需授权，按 Esc 返回桌面。
 
-升级会保留原来的跟随方式。右键奶蛙或点菜单栏的耳机图标，随时可以回到「权限设置」。
+**升级后开关亮着，奶蛙却没反应？** 点菜单栏耳机图标 →「权限设置…」→「修复授权…」，确认后在 macOS 里允许当前的「奶蛙桌宠」。按系统提示退出并重新打开，看到「已接通」后，在其他应用里试试 Q 和 P。[查看详细步骤](docs/USAGE.md#升级后重新接通输入监控)
 
-> 应用采用本地临时签名，安装包未使用 Developer ID 签名，也未经过 Apple 公证。首次打开下载文件时，macOS 可能提示无法验证开发者。请先核对[安装包校验值](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.7.0/SHA256SUMS.txt)，确认来源可信后参阅 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)。也可以[从源码构建](#从源码构建)。
+> 应用采用本地临时签名，安装包未使用 Developer ID 签名，也未经过 Apple 公证。首次打开下载文件时，macOS 可能提示无法验证开发者。请先核对[安装包校验值](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.7.1/SHA256SUMS.txt)，确认来源可信后参阅 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)。也可以[从源码构建](#从源码构建)。
 
 ## 试试这些互动
 

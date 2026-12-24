@@ -344,7 +344,7 @@ extension Director {
         }
         let fastPreview=beat == .hurry
         if (typing && !dragged) || fastPreview {
-            let effort=fastPreview ? strength:(finishBurst ? ease((t-burst)/0.20)*ease((2.18-t+burst)/0.24)*ease((pauseLimit-t+lastKey)/0.16):0)
+            let effort=fastPreview ? strength:(finishBurst ? ease((t-burst)/0.20)*ease((2.18-t+burst)/0.24)*ease((burstReleaseTime-t)/0.16):0)
             let focus=fastPreview ? strength:clamp((CGFloat(inputTimes.count)-6)/12)*ease((0.46-t+lastKey)/0.25)
             let age=fastPreview ? elapsed:t-burst
             let strain=effort*ease((age-0.07)/0.17)

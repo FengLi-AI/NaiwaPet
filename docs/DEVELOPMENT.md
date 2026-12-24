@@ -4,7 +4,7 @@
 
 ## 开发环境
 
-在 Apple 芯片 Mac 上使用 Xcode 的 macOS SDK。0.7.0 在 macOS 27.2.1、Swift 6.4.4 上实测，使用 Swift 5 语言模式，部署目标为 arm64 macOS 14。代码使用 macOS 15 引入的音频接口时会进行运行时版本检查，构建时请使用含该接口的较新 SDK。暂无 Intel 和 Windows 版本。
+在 Apple 芯片 Mac 上使用 Xcode 的 macOS SDK。0.7.1 在 macOS 27.2.1、Swift 6.4.4 上实测，使用 Swift 5 语言模式，部署目标为 arm64 macOS 14。代码使用 macOS 15 引入的音频接口时会进行运行时版本检查，构建时请使用含该接口的较新 SDK。暂无 Intel 和 Windows 版本。
 
 项目直接使用 `xcrun` 驱动编译器。无需 Xcode 工程。首次构建会从 GitHub 下载 [Sparkle 2.11.1](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.1)，每次构建都用 [Scripts/sparkle.zsh](../Scripts/sparkle.zsh) 内固定的 SHA-256 校验发行归档，再嵌入框架和许可文本。离线构建可事先把同一份归档放到 `.build/Dependencies/Sparkle-2.11.1.tar.xz`。只有导出视频和进行媒体实播验证需要 FFmpeg。所有命令从仓库根目录执行。
 
@@ -55,6 +55,7 @@ zsh Scripts/verify-package.zsh
 - `dist/SHA256SUMS.txt` 列出两个安装包的 SHA-256。磁盘映像和安装包有时间等元数据，每次打包的散列可能不同。
 - `Scripts/verify-package.zsh` 只读挂载 DMG，并在临时目录内展开 PKG。它会校验安装位置、架构、内置资源、签名和应用文件内容。追加 `--desktop` 可从两份包分别启动窗口自检，退出后清理临时目录。
 - 这些脚本不执行系统安装，也不使用开发者证书或 Apple 公证服务。不要把签名私钥、证书或公证凭据提交到仓库。
+- 更新包签名用于验证下载来源，不能替代 Apple 代码签名。临时签名构建的身份可能随二进制内容变化，详见 [Apple 代码签名与权限说明](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)。在提供稳定的 Developer ID 签名之前，应保留升级后重连流程。只有用户在权限窗口明确确认后，应用才运行 `tccutil reset ListenEvent io.github.fengli-ai.NaiwaPet`。引导、轮询、更新和安装都不会主动重置权限。
 
 ## 应用内更新
 
@@ -86,8 +87,8 @@ zsh Scripts/desktop-check.zsh --measure
 zsh Scripts/desktop-check.zsh --soak
 ```
 
-- `--gesture-test` 检查六个头部角度、十二张捧腹笑原画、不同大小的手臂、点击和拖动。`--interaction-test` 覆盖 24 个预览动作、8 种可用窗口大小、256 个暂停设置组合和 16 个旧偏好组合。另用 7 种工作区尺寸检查权限引导，覆盖首次启动、跳过、全屏延后、系统设置跳转失败、重试、授权撤销和可选的 Apple Music 自动化。系统权限及授权弹窗由测试替身模拟，实际界面由 AppKit 创建。
-- `--session` 在两个独立进程间传递测试设置，验证重启恢复和关闭过的引导不会再弹出。期间请保持屏幕排列不变。
+- `--gesture-test` 检查六个头部角度、十二张捧腹笑原画、不同大小的手臂、点击和拖动。`--interaction-test` 覆盖 24 个预览动作、8 种可用窗口大小、256 个暂停设置组合和 16 个旧偏好组合。另用 7 种工作区尺寸检查权限引导，覆盖首次启动、跳过、全屏延后、系统设置跳转失败、重试、授权撤销、升级提示、修复确认与取消、修复失败、安全输入、合并按键计数和可选的 Apple Music 自动化。系统权限及授权弹窗由测试替身模拟，实际界面由 AppKit 创建。
+- `--session` 在两个独立进程间传递测试设置，验证暂停时不弹窗，原先已接通的输入监控丢失后仅在恢复动作时引导一次。期间请保持屏幕排列不变。
 - `--screens` 检查普通最大化、原生全屏、无边框全屏和返回桌面，校验桌宠、权限窗口和轮询同时隐藏或恢复。连接第二块屏幕时可验证跨屏隐藏。
 - `--measure` 和 `--soak` 用于查看动作绘制开销。后者约三分钟，模拟事件到图层更新的延迟不包含系统合成和显示器扫描时间。
 

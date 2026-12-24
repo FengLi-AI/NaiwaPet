@@ -6,6 +6,7 @@ protocol KeyboardSource: AnyObject {
     var deliver:((Zone)->Void)? {get set}
     var unavailable:(()->Void)? {get set}
     var permitted:Bool {get}
+    var secure:Bool {get}
     var listening:Bool {get}
     func open()->Bool
     func close()
@@ -15,6 +16,7 @@ protocol KeyboardSource: AnyObject {
 // layout. Only an anonymous position survives the synchronous conversion.
 final class RegionInput:KeyboardSource {
     var permitted:Bool {CGPreflightListenEventAccess()}
+    var secure:Bool {IsSecureEventInputEnabled()}
     var deliver:((Zone)->Void)?
     var unavailable:(()->Void)?
     private var generation=0
@@ -66,7 +68,16 @@ final class RegionInput:KeyboardSource {
     }
 }
 struct CoarseInput {
-    var counter:UInt32?
+    private var counter:UInt32?
+    private var sampleTime=0.0
+    // Aggregate mode observes a counter only. Discard discontinuities, long
+    // stalls and both sides of secure input instead of replaying old activity.
+    mutating func beatCount(_ total:UInt32,at t:Double,secure:Bool)->Int {
+        defer {counter=secure ? nil:total;sampleTime=t}
+        guard !secure,let old=counter,t>=sampleTime,t-sampleTime<=0.5 else{return 0}
+        let delta=total &- old
+        return delta<=10 ? Int(delta):0
+    }
     var last:NSPoint?
     var clicks:UInt32?
     var scrolls:UInt32?
@@ -81,8 +92,8 @@ struct CoarseInput {
         scrolls=rolls
         if pilot.mode == .beat {
             let n=CGEventSource.counterForEventType(.combinedSessionState,eventType:.keyDown)
-            if let prev=counter,n != prev,!IsSecureEventInputEnabled() {pilot.plainTap(t)}
-            counter=n
+            let hits=beatCount(n,at:t,secure:IsSecureEventInputEnabled())
+            if hits>0 {pilot.plainTap(t,hits:hits)}
         }
         let location=NSEvent.mouseLocation
         let n=CGEventSource.counterForEventType(.combinedSessionState,eventType:.leftMouseDown)

@@ -98,7 +98,9 @@ final class Desktop:NSObject,NSApplicationDelegate,NSMenuDelegate {
             v.hideTip={ [weak self] in self?.dismissTip() }
             zones.deliver={ [weak self] zone in
                 guard let self=self,self.pilot.mode == .live,self.observing,!self.blocked else {return}
-                self.pilot.tap(zone,CACurrentMediaTime())
+                let now=CACurrentMediaTime()
+                self.pilot.tap(zone,now)
+                self.permissionGuide?.receivedLiveInput(at:now)
                 self.wantFrame()
             }
             zones.unavailable={ [weak self] in

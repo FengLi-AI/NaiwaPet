@@ -7,6 +7,13 @@ final class LocalPermissions:PermissionService {
     var accessible=true
     var grantMusic=false
     var requested=0
+    var acceptRepair=false,resetOK=true
+    var confirmations=0,resets=0
+    var onConfirmation:(()->Void)?
+    func confirmRepair(for window:NSWindow,completion:@escaping(Bool)->Void) {
+        confirmations+=1;onConfirmation?();completion(acceptRepair)
+    }
+    func resetInput(_ completion:@escaping(Bool)->Void) {resets+=1;completion(resetOK)}
     var panes=[PrivacyPane]()
     var launched=0,askedMusic=0
     func requestInput(){requested+=1}

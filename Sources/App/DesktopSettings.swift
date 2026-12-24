@@ -35,9 +35,22 @@ final class PetPreferences {
            [.beat,.demo,.slow].contains(mode) {return .beat}
         return .live
     }
+    private var currentBuild:String {
+        Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? "local"
+    }
     func needsWelcome(inputAllowed:Bool)->Bool {
-        !bool(forKey:"permissionGuideSeen") && resumeMode == .live &&
-            (get("askedToFollow")==nil || !inputAllowed)
+        guard resumeMode == .live else{return false}
+        let seen=bool(forKey:"permissionGuideSeen")
+        if inputAllowed {return !seen && get("askedToFollow")==nil}
+        // The old Boolean referred to any previous release. In particular a
+        // replacement ad-hoc binary can lose access under the same bundle ID.
+        return !seen || string(forKey:"inputGuideBuild") != currentBuild ||
+            bool(forKey:"hadLiveConnection")
+    }
+    func presentedGuide(inputAllowed:Bool) {
+        set(true,forKey:"permissionGuideSeen")
+        set(currentBuild,forKey:"inputGuideBuild")
+        if !inputAllowed {set(false,forKey:"hadLiveConnection")}
     }
     var initialMode:Mode {bool(forKey:"paused") || string(forKey:"mode")==String(Mode.rest.rawValue) ? .rest:resumeMode}
 }
@@ -158,9 +171,17 @@ extension Desktop {
         } else if !zones.permitted {
             if old != .waiting || zones.listening {zones.close()}
             keyboardStatus = .waiting
+            if let guide=permissionGuide,old == .connected {
+                guide.recovering=true;guide.sentInput=false
+                guide.inputOpenFailed=false;guide.repairFailed=false
+                defaults.presentedGuide(inputAllowed:false)
+            }
             pilot.mode = .beat;permissionCheck=now+2;retryDelay=2
         } else if !disconnected && (zones.listening || zones.open()) {
             keyboardStatus = .connected;pilot.mode = .live
+            if old != .connected && !defaults.bool(forKey:"hadLiveConnection") {
+                remember(true,"hadLiveConnection")
+            }
             retryDelay=2;permissionCheck=now+2
         } else {
             zones.close();keyboardStatus = .reconnecting;pilot.mode = .beat

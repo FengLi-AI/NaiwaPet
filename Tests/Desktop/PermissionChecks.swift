@@ -15,6 +15,30 @@ extension Desktop {
         clean.set(true,forKey:"askedToFollow")
         expect(clean.resumeMode == .live && !clean.needsWelcome(inputAllowed:true),"authorized upgrade remains quiet")
         expect(clean.needsWelcome(inputAllowed:false),"upgrade can help after permission loss")
+        clean.set(true,forKey:"permissionGuideSeen")
+        clean.set("9",forKey:"inputGuideBuild")
+        expect(clean.needsWelcome(inputAllowed:false) && !clean.needsWelcome(inputAllowed:true),"stale v0.7.0 switch")
+        clean.presentedGuide(inputAllowed:false)
+        expect(!clean.needsWelcome(inputAllowed:false),"only once after upgrade")
+        clean.set(true,forKey:"hadLiveConnection")
+        expect(clean.needsWelcome(inputAllowed:false),"lost prior connection")
+        clean.set(false,forKey:"askedToFollow")
+        expect(!clean.needsWelcome(inputAllowed:false),"no recovery prompt after opt out")
+        var counter=CoarseInput(),player=Pilot()
+        player.set(.beat,at:0)
+        expect(counter.beatCount(350,at:0,secure:false)==0,"no startup replay")
+        for i in 1...4 {
+            let t=Double(i)*0.10
+            let n=counter.beatCount(UInt32(350+3*i),at:t,secure:false)
+            expect(n==3,"batched press count")
+            player.plainTap(t,hits:n)
+        }
+        expect(player.director.finishBurst && player.director.inputTimes.count==12 && player.rhythmIndex==4,"4 frames, 12 input beats")
+        expect(counter.beatCount(365,at:0.45,secure:true)==0 && counter.beatCount(368,at:0.50,secure:false)==0,"secure input boundary")
+        expect(counter.beatCount(372,at:2,secure:false)==0 && counter.beatCount(0,at:2.05,secure:false)==0,"no sleep or counter reset replay")
+        expect(counter.beatCount(.max,at:2.1,secure:false)==0 && counter.beatCount(1,at:2.14,secure:false)==2,"counter wrap")
+        counter.reset()
+        expect(counter.beatCount(5,at:2.18,secure:false)==0,"switch source without duplicating input")
         expect(wantsLive && keyboardStatus == .waiting && pilot.mode == .beat && !mock.listening,"beat fallback without permission")
         expect(guide.isVisible && guide.polling && guide.inputState == .missing,"guide visible at first launch")
         expect(access.panes.isEmpty && access.requested==0 && access.askedMusic==0 && access.launched==0,"launch is passive")
@@ -49,6 +73,8 @@ extension Desktop {
         setFullScreen(false)
         guard let setup=permissionGuide,let surface=setup.contentView else{expect(false,"deferred welcome");return}
         setup.appearance=NSAppearance(named:.aqua)
+        expect(setup.inputState == .recovery && !setup.repair.isHidden,"upgrade recovery entry")
+        shot(surface,"setup-recovery",0xfafafc,2)
         access.accessible=false
         setup.primary.performClick(nil)
         expect(access.requested==1 && access.panes==[.keyboard] && setup.inputState == .manual,"manual fallback for a failed settings URL")
@@ -80,6 +106,20 @@ extension Desktop {
             if dims.0==420 {shot(surface,"setup-small",0xfafafc,2)}
         }
         setup.fit(to:safe,center:true)
+        setup.repair.performClick(nil)
+        expect(access.confirmations==1 && access.resets==0 && access.requested==1,"cancel preserves permissions")
+        access.acceptRepair=true;access.resetOK=false
+        setup.repair.performClick(nil)
+        expect(access.resets==1 && access.requested==1 && setup.inputState == .repairFailed,"manual fallback on reset failure")
+        access.resetOK=true
+        setup.repair.performClick(nil)
+        expect(access.resets==2 && access.requested==2 && access.panes.count==3 && setup.inputState == .waiting,"one new request per successful repair")
+        setup.check.performClick(nil)
+        expect(access.requested==2 && access.resets==2,"manual check is passive")
+        access.onConfirmation={mock.permitted=true}
+        setup.repair.performClick(nil)
+        expect(access.resets==2 && access.requested==2,"never clear access granted during confirmation")
+        access.onConfirmation=nil
         mock.permitted=true
         mock.openSucceeds=false
         setup.check.performClick(nil)
@@ -87,6 +127,20 @@ extension Desktop {
         mock.openSucceeds=true
         setup.primary.performClick(nil)
         expect(mock.listening && keyboardStatus == .connected && pilot.mode == .live && setup.inputState == .connected,"retry success")
+        expect(setup.repair.isHidden && defaults.bool(forKey:"hadLiveConnection"),"connected state suppresses repair")
+        let beforeReconnect=mock.attempts
+        recheckAccess(force:true)
+        expect(mock.attempts==beforeReconnect+1 && mock.listening,"forced recheck rebuilds the input connection")
+        mock.secure=true;setup.poll?()
+        expect(setup.inputState == .secure && setup.repair.isHidden && mock.listening,"secure input is not a missing grant")
+        mock.secure=false;setup.poll?()
+        expect(setup.inputState == .connected,"leave secure input")
+        print("PASS migration, optional scoped repair, cancel, failure, late grant, manual recheck, secure entry and batched rhythm")
+        mock.deliver?(.qw)
+        expect(setup.inputStatus.stringValue=="已接通 · 已收到按键","live transport acknowledged")
+        checkBounds(surface)
+        setup.clearExpiredActivity(at:CACurrentMediaTime()+1.6)
+        expect(setup.inputStatus.stringValue=="已接通","transient activity expires")
         shot(surface,"setup-connected",0xfafafc,2)
         toggle()
         expect(!observing && !mock.listening && setup.inputState == .ready && setup.musicState == .unavailable,"paused guide")

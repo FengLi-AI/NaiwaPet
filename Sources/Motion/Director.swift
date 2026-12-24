@@ -53,6 +53,8 @@ struct Director {
     var nextBurst = -100.0
     var finishBurst=false
     var pauseLimit=0.36
+    // Leave time for the clench even when the last hit crossed the threshold.
+    var burstReleaseTime:Double {max(lastKey+pauseLimit,burst+0.86)}
     var needsRelease=false
     var stareAfter=false
     var restingHead=Expression()
@@ -174,21 +176,25 @@ struct Director {
         since=t
         if inBed || (scene == .quiet && current != nil) {easeOut(t);current=nil;inBed=false}
     }
-    mutating func typed(_ z:Zone,_ t:Double,known:Bool) {
+    mutating func typed(_ z:Zone,_ t:Double,known:Bool,hits:Int=1) {
         guard !dragged else{return}
         interrupt(t,typing:true)
         let gap=t-lastKey
         if gap>1.7 {typingStart=t;needsRelease=false;pauseLimit=0.36}
         else {pauseLimit=clamp(0.4*pauseLimit+0.6*(gap*1.30+0.055),0.36,1.70)}
-        if t-lastKey>0.6 {inputTimes.removeAll(keepingCapacity:true)}
+        if gap>0.8 {inputTimes.removeAll(keepingCapacity:true)}
         lastKey=t
+        // Only monotonic times, never characters or zones. A minimum elapsed
+        // time on a capped buffer made the fastest streams impossible to match.
         inputTimes.removeAll{$0<t-3.16}
-        if inputTimes.count>=64 {inputTimes.removeFirst()}
-        inputTimes.append(t)
-        let fast=inputTimes.count>=18 && t-(inputTimes.first ?? t)>2.7
+        let count=min(64,max(1,hits))
+        inputTimes.removeFirst(max(0,inputTimes.count+count-64))
+        inputTimes.append(contentsOf:repeatElement(t,count:count))
+        let fast=inputTimes.count>=18 ||
+            (inputTimes.count>=12 && inputTimes[inputTimes.count-12]>=t-2.0)
         let long=t-typingStart>=60
         if (fast || long) && t>=nextBurst {
-            burst=t;nextBurst=t+17.2;finishBurst=true;needsRelease=true
+            burst=t;nextBurst=t+9.0;finishBurst=true;needsRelease=true
             if long {typingStart=t}
         }
         if known && z == .erase {
@@ -265,10 +271,10 @@ struct Director {
         if let beat=current,t>=beat.ageEnd {
             lastActionFinished=t;current=nil
         }
-        if finishBurst && (t-lastKey>pauseLimit || t-burst>=2.18) {finishBurst=false}
-        if needsRelease && t-lastKey>pauseLimit {
+        if finishBurst && (t>=burstReleaseTime || t-burst>=2.18) {finishBurst=false}
+        if needsRelease && t>=burstReleaseTime {
             needsRelease=false
-            if !dragged && current==nil && lastInteraction<=lastKey && t-lastKey<pauseLimit+0.5 {
+            if !dragged && current==nil && lastInteraction<=lastKey && t<burstReleaseTime+0.5 {
                 play(stareAfter ? .stare:.wrist,t);stareAfter.toggle()
             }
         }

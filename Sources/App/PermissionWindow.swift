@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 
 private final class GuideSurface:NSView {
     var header:CGFloat=139
@@ -46,6 +47,7 @@ final class PermissionWindow:NSWindow {
     let inputStatus=NSTextField(labelWithString:"")
     let musicStatus=NSTextField(labelWithString:"")
     let primary:NSButton=GuideButton(title:"",target:nil,action:nil)
+    let repair:NSButton=GuideButton(title:"修复授权…",target:nil,action:nil)
     let check:NSButton=GuideButton(title:"重新检查",target:nil,action:nil)
     let music:NSButton=GuideButton(title:"",target:nil,action:nil)
     let retry:NSButton=GuideButton(title:"重试",target:nil,action:nil)
@@ -53,8 +55,23 @@ final class PermissionWindow:NSWindow {
     let done:NSButton=GuideButton(title:"",target:nil,action:nil)
     var keyboardAction:(()->Void)?,musicAction:(()->Void)?,musicRetry:(()->Void)?
     var recheck:(()->Void)?,poll:(()->Void)?,trial:(()->Void)?,dismissed:(()->Void)?
+    var repairAction:(()->Void)?
+    var recovering=false,repairing=false,repairFailed=false
     var sentInput=false,inputOpenFailed=false,musicOpenFailed=false
     private var heartbeat:Timer?
+    private var activityUntil = -1.0
+    // A transient confirmation from the live listener, never the local trial
+    // or the aggregate counter. Keep no key identity, text or input log.
+    func receivedLiveInput(at time:Double) {
+        guard inputState == .connected,isVisible else{return}
+        if activityUntil<0 {inputStatus.stringValue="已接通 · 已收到按键"}
+        activityUntil=time+1.4
+    }
+    func clearExpiredActivity(at time:Double) {
+        guard activityUntil>=0,time>=activityUntil else{return}
+        activityUntil = -1
+        if inputState == .connected {inputStatus.stringValue="已接通"}
+    }
     private var finished=false
     var polling:Bool {heartbeat?.isValid==true}
     private(set) var inputState:InputGuideState?
@@ -79,7 +96,7 @@ final class PermissionWindow:NSWindow {
         scroll.hasVerticalScroller=true;scroll.autohidesScrollers=true
         scroll.scrollerStyle = .overlay
         scroll.drawsBackground=false;scroll.borderType = .noBorder;scroll.documentView=page
-        for v in [inputIcon,inputTitle,inputStatus,inputText,primary,check,divider,
+        for v in [inputIcon,inputTitle,inputStatus,inputText,primary,check,repair,divider,
                   musicIcon,musicTitle,musicStatus,musicText,music,retry] as [NSView] {page.addSubview(v)}
         divider.boxType = .separator;footLine.boxType = .separator
         art.image=NSImage(cgImage:illustration,size:NSSize(width:illustration.width,height:illustration.height))
@@ -108,12 +125,14 @@ final class PermissionWindow:NSWindow {
             field.maximumNumberOfLines=0
             field.lineBreakMode = .byWordWrapping
         }
-        for button in [primary,check,music,retry,preview,done] {
+        for button in [primary,check,repair,music,retry,preview,done] {
             button.bezelStyle = .rounded;button.controlSize = .large;button.target=self
             button.font = .systemFont(ofSize:13,weight:.medium)
         }
         primary.action=#selector(enableInput)
         check.action=#selector(refreshInput)
+        repair.action=#selector(repairInput)
+        repair.toolTip="开关已打开却未接通时，可单独重置奶蛙的输入监控。重置前会再次确认。"
         music.action=#selector(enableMusic)
         retry.action=#selector(retryMusic)
         preview.action=#selector(tryKeys)
@@ -126,10 +145,15 @@ final class PermissionWindow:NSWindow {
     func update(input:InputGuideState,music state:MusicGuideState,inTrial:Bool,live:Bool,automatic:Bool) {
         guard inputState != input || musicState != state || trialActive != inTrial ||
               liveSelected != live || autoSelected != automatic else{return}
+        activityUntil = -1
         inputState=input;musicState=state;trialActive=inTrial;liveSelected=live;autoSelected=automatic
-        let granted=input == .connected || input == .ready || input == .approvedOff
+        let granted=input == .connected || input == .ready || input == .approvedOff || input == .secure
         inputStatus.textColor=granted ? successColor:.secondaryLabelColor
-        check.isHidden = !(input == .missing || input == .waiting || input == .manual)
+        repair.isHidden = ![.waiting,.recovery,.manual,.repairFailed].contains(input)
+        check.isHidden = input != .missing && repair.isHidden
+        let needsHelp = !repair.isHidden || input == .repairing
+        heading.stringValue=needsHelp ? "重新接通键区跟打":"一起敲键盘吧"
+        subhead.stringValue=needsHelp ? "旧开关仍亮着？试试「修复授权」。":"你按 Q，奶蛙用左手。按 P，换右手。"
         primary.bezelColor = granted ? nil:NSColor.controlAccentColor
         primary.contentTintColor = granted ? nil:NSColor.controlAccentColor
         primary.isHidden = inTrial && input == .ready
@@ -142,17 +166,30 @@ final class PermissionWindow:NSWindow {
             inputStatus.stringValue=live ? "按键区跟打 · 待开启":"当前只跟节奏"
             inputText.stringValue=route+"\n只在本机判断键区，不读取文字，不保存按键。跳过也能跟节奏。"
             primary.title="打开输入监控…"
-        case .waiting,.manual:
-            inputStatus.stringValue=input == .waiting ? "未检测到授权":"请手动打开设置"
-            inputText.stringValue=route+"\n若列表里没有奶蛙，点「+」从「应用程序」添加。若系统提示，请退出并重新打开奶蛙。"
+        case .recovery:
+            let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String
+            inputStatus.stringValue=version.map{"v"+$0+" · 未授权"} ?? "当前版本未授权"
+            inputText.stringValue="升级后，macOS 可能保留旧版的开关。请允许「应用程序」里的奶蛙桌宠使用输入监控。只在本机判断键区，不读取文字或保存按键。"
+            primary.title="打开输入监控…"
+        case .waiting,.manual,.repairFailed:
+            inputStatus.stringValue=input == .waiting ? "等待当前版本授权":input == .manual ? "请手动打开设置":"请手动重新添加"
+            inputText.stringValue=route+"\n若已打开，点「−」移除奶蛙，再用「+」添加「应用程序」中的奶蛙桌宠，然后退出并重新打开。"
             primary.title="再去系统设置…"
+        case .repairing:
+            inputStatus.stringValue="正在修复"
+            inputText.stringValue="正在清理奶蛙的旧输入监控记录。请在接下来的系统提示中选择是否允许。"
+            primary.title="正在修复…";primary.isEnabled=false
+        case .secure:
+            inputStatus.stringValue="安全输入中"
+            inputText.stringValue="macOS 正在保护键盘输入。离开密码框或结束安全输入后会自动恢复，无需重新授权。"
+            primary.title="重新检查"
         case .approvedOff:
             inputStatus.stringValue="已授权 · 只跟节奏"
             inputText.stringValue="输入监控已允许。启用按键区跟打后，奶蛙会跟随你在其他应用中按键的位置。"
             primary.title="启用按键区跟打"
         case .connected,.ready:
             inputStatus.stringValue=input == .connected ? "已接通":"已授权"
-            inputText.stringValue=input == .connected ? "按键区跟打已开启。试试 Q、A、Z，再按 P 看奶蛙换手。":
+            inputText.stringValue=input == .connected ? "在其他应用里敲几下，这里会短暂显示「已收到按键」。试试 Q 和 P 看奶蛙换手，或在两秒内连敲 12 次。":
                 inTrial ? "试按时只响应窗口内的按键。回到桌面后会按你的设置跟打。":"恢复桌宠动作并打开小电脑后，奶蛙就会按键区跟打。"
             primary.title=inTrial ? "返回试按":"试按 Q 和 P"
         case .reconnecting:
@@ -225,7 +262,7 @@ final class PermissionWindow:NSWindow {
         func section(_ icon:NSImageView,_ title:NSTextField,_ badge:NSTextField,_ info:NSTextField,
                      _ action:NSButton,_ second:NSButton,_ y:CGFloat)->CGFloat {
             icon.frame=CGRect(x:inset,y:y,width:23,height:23)
-            let badgeWidth=ceil(badge.intrinsicContentSize.width)+4
+            let badgeWidth=badge===inputStatus && inputState == .connected ? 157:ceil(badge.intrinsicContentSize.width)+4
             let titleStart=inset+30
             badge.frame=CGRect(x:pw-inset-badgeWidth,y:y+2,width:badgeWidth,height:21)
             title.frame=CGRect(x:titleStart,y:y,width:badge.frame.minX-titleStart-3,height:24)
@@ -237,6 +274,13 @@ final class PermissionWindow:NSWindow {
             if action.isHidden {return info.frame.maxY+20}
             action.frame=CGRect(x:inset-4,y:info.frame.maxY+9,width:bw,height:36)
             second.frame=CGRect(x:action.frame.maxX+4,y:action.frame.minY,width:96,height:36)
+            if action === primary && !repair.isHidden {
+                let width=max(102,ceil(repair.intrinsicContentSize.width)+10)
+                let wrap=second.frame.maxX+4+width>pw-inset+4
+                repair.frame=CGRect(x:wrap ? inset-4:second.frame.maxX+4,
+                                    y:wrap ? second.frame.maxY+3:second.frame.minY,width:width,height:36)
+                return repair.frame.maxY+20
+            }
             return action.frame.maxY+20
         }
         let split=section(inputIcon,inputTitle,inputStatus,inputText,primary,check,22)
@@ -251,7 +295,7 @@ final class PermissionWindow:NSWindow {
         privacy.isHidden=privacyWidth<142
         let ph=ceil(privacy.cell?.cellSize(forBounds:CGRect(x:0,y:0,width:privacyWidth,height:90)).height ?? 18)+2
         privacy.frame=CGRect(x:inset,y:round(cy-ph/2),width:privacyWidth,height:ph)
-        let order=[primary,check,music,retry,preview,done].filter{!$0.isHidden && $0.isEnabled}
+        let order=[primary,check,repair,music,retry,preview,done].filter{!$0.isHidden && $0.isEnabled}
         for (index,button) in order.enumerated() {button.nextKeyView=order[(index+1)%order.count]}
         initialFirstResponder=order.first
     }
@@ -262,6 +306,7 @@ final class PermissionWindow:NSWindow {
         if heartbeat==nil {
             let t=Timer(timeInterval:1,repeats:true){[weak self] _ in
                 guard let self=self,self.isVisible else{return}
+                self.clearExpiredActivity(at:CACurrentMediaTime())
                 self.poll?()
             }
             t.tolerance=0.1
@@ -269,11 +314,13 @@ final class PermissionWindow:NSWindow {
         }
     }
     func hideForFullScreen() {
+        clearExpiredActivity(at:.infinity)
         heartbeat?.invalidate();heartbeat=nil;orderOut(nil)
     }
     @objc private func enableInput(){keyboardAction?()}
     @objc private func enableMusic(){musicAction?()}
     @objc private func retryMusic(){musicRetry?()}
+    @objc private func repairInput(){repairAction?()}
     @objc private func refreshInput(){recheck?()}
     @objc private func tryKeys(){trial?()}
     @objc private func finishSetup(){close()}
@@ -287,7 +334,7 @@ final class PermissionWindow:NSWindow {
         guard !finished else{return}
         finished=true;heartbeat?.invalidate();heartbeat=nil
         let finish=dismissed
-        dismissed=nil;poll=nil;keyboardAction=nil;musicAction=nil;musicRetry=nil;recheck=nil;trial=nil
+        dismissed=nil;poll=nil;repairAction=nil;keyboardAction=nil;musicAction=nil;musicRetry=nil;recheck=nil;trial=nil
         super.close();finish?()
     }
     deinit {heartbeat?.invalidate()}

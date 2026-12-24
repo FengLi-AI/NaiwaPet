@@ -131,18 +131,18 @@ import CoreGraphics
         }
         var p=Pilot()
         p.set(.trial,at:0)
-        for i in 0...195 {
+        for i in 0...155 {
             let t=Double(i)/60
             if i%5==0 {p.tap(i%10==0 ? .qw:.op,t,manual:true)}
             _=p.step(t)
         }
         check(p.director.finishBurst,"trial burst did not start")
-        p.changePreview(.surprise,typing:false,at:3.26)
+        p.changePreview(.surprise,typing:false,at:2.60)
         let start=p.director.preview!.cue!.started
         for i in 0...69 {
-            let frame=p.step(3.26+Double(i)/60)
+            let frame=p.step(2.60+Double(i)/60)
             if i==1 {check(!p.director.finishBurst,"angry typing leaked into selected action")}
-            if abs(3.26+Double(i)/60-start-0.24)<0.009 {
+            if abs(2.60+Double(i)/60-start-0.24)<0.009 {
                 check(frame.face.features.drawing == .pose(.snap),"surprise replaced by typing")
             }
         }
