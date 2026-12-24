@@ -10,8 +10,8 @@
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt
-shasum -a 256 NaiwaPet-0.5.0-macos-arm64.dmg
-shasum -a 256 NaiwaPet-0.5.0-macos-arm64.pkg
+shasum -a 256 NaiwaPet-0.6.0-macos-arm64.dmg
+shasum -a 256 NaiwaPet-0.6.0-macos-arm64.pkg
 ```
 
 校验值用于核对文件是否一致。若系统提示无法验证开发者，请先确认来源和文件完整性，再参考 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)。收到软件可能有害或文件损坏的提示时，请停止安装。
@@ -61,7 +61,7 @@ shasum -a 256 NaiwaPet-0.5.0-macos-arm64.pkg
 
 ## 日常操作
 
-本分支更新了五官和动作。已发布的 0.5.0 仍使用旧版动作。可以[构建独立预览](DEVELOPMENT.md#单独预览新版动作)，打开后按 ⌘R 重播八个表情。这个快捷键只在独立预览中可用。
+右键奶蛙，选「动作预览…」，可以逐个试试 24 个动作。
 
 | 你做什么 | 奶蛙怎么回应 |
 | --- | --- |

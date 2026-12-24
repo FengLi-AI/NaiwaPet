@@ -2,13 +2,15 @@
 
 奶蛙戴着耳机，坐在 Mac 的桌面一角。你打字，它也敲键盘。你追剧，它抱起胳膊，偶尔点头，偶尔捧腹大笑。切到全屏，它就自动藏起来。
 
-**[访问官网](https://fengli-ai.github.io/NaiwaPet/)**　·　**[下载 DMG](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.5.0/NaiwaPet-0.5.0-macos-arm64.dmg)**　·　[PKG 安装向导](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.5.0/NaiwaPet-0.5.0-macos-arm64.pkg)　·　[50 秒演示](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.5.0/NaiwaPet-demo.mp4)　·　[全部版本](https://github.com/FengLi-AI/NaiwaPet/releases)
+**[访问官网](https://fengli-ai.github.io/NaiwaPet/)**　·　**[下载 DMG](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.6.0/NaiwaPet-0.6.0-macos-arm64.dmg)**　·　[PKG 安装向导](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.6.0/NaiwaPet-0.6.0-macos-arm64.pkg)　·　[50 秒演示](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.6.0/NaiwaPet-demo.mp4)　·　[全部版本](https://github.com/FengLi-AI/NaiwaPet/releases)
 
 [![奶蛙跟着打字，扶耳听歌，抱臂陪看，捧腹大笑](docs/media/preview.gif)](https://github.com/FengLi-AI/NaiwaPet/releases/latest)
 
 **Apple 芯片 Mac · macOS 14 或更高版本**　｜　Swift + AppKit　｜　本地运行，无需账号
 
-> 本分支用 24 张[表情原画](docs/ARTWORK.md#眼神嘴型与脸颊)更新了眼神、嘴型和脸颊。[单独构建动作预览](docs/DEVELOPMENT.md#单独预览新版动作)后，打开即可连看八个表情，按 ⌘R 重播。上方的下载和演示对应已发布的 0.5.0。
+## 版本更新
+
+**[v0.6.0](https://github.com/FengLi-AI/NaiwaPet/releases/tag/v0.6.0)**　优化了奶蛙的五官、表情和动作。
 
 ## 第一次见面
 
@@ -18,7 +20,7 @@
 
 升级前请先退出旧版。原来选过的跟随方式会保留。右键奶蛙或点菜单栏的耳机图标，随时可以回到「权限设置」。
 
-> 应用采用本地临时签名，安装包未使用 Developer ID 签名，也未经过 Apple 公证。首次打开下载文件时，macOS 可能提示无法验证开发者。请先核对[安装包校验值](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.5.0/SHA256SUMS.txt)，确认来源可信后参阅 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)。也可以[从源码构建](#从源码构建)。
+> 应用采用本地临时签名，安装包未使用 Developer ID 签名，也未经过 Apple 公证。首次打开下载文件时，macOS 可能提示无法验证开发者。请先核对[安装包校验值](https://github.com/FengLi-AI/NaiwaPet/releases/download/v0.6.0/SHA256SUMS.txt)，确认来源可信后参阅 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)。也可以[从源码构建](#从源码构建)。
 
 ## 试试这些互动
 
@@ -34,7 +36,7 @@
 音频状态只用于估计播放类型。音乐节奏和陪看反应由本地动画生成，所有动作都无声。自动识别不准时，可以在「媒体互动」里手动选择。
 
 <details>
-<summary>查看 0.5.0 的试按窗口和 20 个可预览的动作</summary>
+<summary>查看试按窗口和 24 个可预览的动作</summary>
 
 <p>
   <img src="docs/media/keys.png" alt="试按键区" width="47%">

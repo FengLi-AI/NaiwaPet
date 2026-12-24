@@ -4,7 +4,7 @@
 
 ## 开发环境
 
-在 Apple 芯片 Mac 上使用 Xcode 的 macOS SDK。0.5.0 在 macOS 27.2.1、Swift 6.4.4 上实测，使用 Swift 5 语言模式，部署目标为 arm64 macOS 14。代码使用 macOS 15 引入的音频接口时会进行运行时版本检查，构建时请使用含该接口的较新 SDK。暂无 Intel 和 Windows 版本。
+在 Apple 芯片 Mac 上使用 Xcode 的 macOS SDK。0.6.0 在 macOS 27.2.1、Swift 6.4.4 上实测，使用 Swift 5 语言模式，部署目标为 arm64 macOS 14。代码使用 macOS 15 引入的音频接口时会进行运行时版本检查，构建时请使用含该接口的较新 SDK。暂无 Intel 和 Windows 版本。
 
 项目直接使用 `xcrun` 驱动编译器。无需 Xcode 工程、第三方 Swift 包、模型下载或网络服务。只有导出视频和进行媒体实播验证需要 FFmpeg。所有命令从仓库根目录执行。
 

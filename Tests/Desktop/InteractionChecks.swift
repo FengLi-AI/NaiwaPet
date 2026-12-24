@@ -30,7 +30,7 @@ func shot(_ view:NSView,_ name:String,_ bg:Int=0xf6f6fa,_ scale:CGFloat=1.5) {
         if !view.isFlipped {c.translateBy(x:0,y:box.height);c.scaleBy(x:1,y:-1)}
         layer.render(in:c)
     }
-    exportPNG(pic,".build/Tests/v050-"+name+".png")
+    exportPNG(pic,".build/Tests/interaction-"+name+".png")
 }
 extension Desktop {
     private func mouseEvent(_ p:CGPoint,_ kind:NSEvent.EventType,_ count:Int=1)->NSEvent {
@@ -357,7 +357,7 @@ extension Desktop {
         precondition(test && zones is LocalKeyboard)
         DispatchQueue.main.asyncAfter(deadline:.now()+0.42) { [self] in
             let mock=zones as! LocalKeyboard
-            print("0.5 interaction tests. Isolated keyboard, permissions and preferences.")
+            print("Interaction tests. Isolated keyboard, permissions and preferences.")
             testPreferenceRoundTrip()
             testPermissionSetup(mock)
             testMenuDiscovery()
