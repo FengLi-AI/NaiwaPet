@@ -117,7 +117,10 @@ function petPlayer() {
   function lift(t) {
     const phase = paused || t <= 0 ? -1 : Math.min(15, Math.floor(t * 16))
     if (phase === liftPose) return
-    if (liftPose === -1) stop()
+    if (liftPose === -1) {
+      stop()
+      primeDrum()
+    }
     liftPose = phase
     if (phase >= 0) {
       prepareLift()
@@ -165,25 +168,42 @@ function petPlayer() {
   const taps = []
   let drumming = false
   let readyDrum = null
-  let sheetReady = null
+  let sheet = null
+  let loadingSheet = false
+  const quick = new Image()
+  const quickReady = () => quick.complete && quick.naturalWidth > 0
   // Both ends of the loop land on the clenched pose in the 0.6.0 performance.
   const loopStart = 46 / 60
   const loopLength = 52 / 60
   const loopEnd = loopStart + loopLength
 
-  function loadSheet() {
-    if (!sheetReady) {
-      const image = new Image()
-      image.src = media('drum.webp')
-      sheetReady = image
-        .decode()
-        .then(() => image)
-        .catch(() => {
-          sheetReady = null
-          return null
-        })
+  // Q/P contacts and a short native performance fit in one small sheet.
+  // Keep it ready for the first interaction on a cold or slow connection.
+  function prepareQuick() {
+    if (quick.src || quiet() || navigator.connection?.saveData) return
+    quick.fetchPriority = 'high'
+    quick.src = media('quick.webp')
+  }
+  function drawCell(image, columns, i) {
+    const w = image.naturalWidth / columns
+    const h = (w * 3) / 4
+    ctx.clearRect(0, 0, 960, 720)
+    ctx.drawImage(image, (i % columns) * w, Math.floor(i / columns) * h, w, h, 0, 0, 960, 720)
+    show(hands)
+  }
+  async function loadSheet() {
+    if (sheet || loadingSheet) return
+    loadingSheet = true
+    const image = new Image()
+    image.src = media('drum.webp')
+    try {
+      await image.decode()
+      sheet = image
+    } catch {
+      // The compact animation still works. Retry the full sheet on the next interaction.
+    } finally {
+      loadingSheet = false
     }
-    return sheetReady
   }
 
   function newClip(name) {
@@ -208,7 +228,7 @@ function petPlayer() {
     return paint
   }
   function primeDrum() {
-    if (navigator.connection?.saveData || readyDrum || sheetReady) return
+    if (quiet() || navigator.connection?.saveData || readyDrum || loadingSheet || sheet) return
     if (renderer()) readyDrum = newClip('drum')
     else loadSheet()
   }
@@ -228,40 +248,41 @@ function petPlayer() {
   function playSheet() {
     const current = sequence
     drumming = true
-    loadSheet().then((sheet) => {
+    if (!readyDrum) loadSheet()
+    let start = performance.now()
+    let releasing = false
+    let last = -1
+    function frame(now) {
       if (current !== sequence || quiet()) return
-      if (!sheet) {
-        stop()
-        strike(0)
+      let elapsed = now - start
+      if (!releasing && elapsed >= 28 * 58) {
+        if (sustain()) {
+          start += 15 * 58
+          elapsed -= 15 * 58
+        } else releasing = true
+      }
+      const i = Math.floor(elapsed / 58)
+      if (i >= 42) {
+        finish()
         return
       }
-      let start = performance.now()
-      let releasing = false
-      let last = -1
-      function frame(now) {
-        if (current !== sequence || quiet()) return
-        let elapsed = now - start
-        if (!releasing && elapsed >= 28 * 58) {
-          if (sustain()) {
-            start += 15 * 58
-            elapsed -= 15 * 58
-          } else releasing = true
+      if (sheet && i !== last) {
+        last = i
+        drawCell(sheet, 7, i)
+      } else if (!sheet && quickReady()) {
+        // The short sheet has ten strikes over the same 870 ms loop.
+        let cell = 2
+        if (i >= 28) cell = i < 36 ? 14 : 15
+        else if (i >= 13) cell = 4 + Math.floor((elapsed - 13 * 58) / 87)
+        else if (i >= 4) cell = 3
+        if (last !== -cell) {
+          last = -cell
+          drawCell(quick, 4, cell)
         }
-        const i = Math.max(0, Math.floor(elapsed / 58))
-        if (i >= 42) {
-          finish()
-          return
-        }
-        if (i !== last) {
-          last = i
-          ctx.clearRect(0, 0, 960, 720)
-          ctx.drawImage(sheet, (i % 7) * 560, Math.floor(i / 7) * 420, 560, 420, 0, 0, 960, 720)
-          show(hands)
-        }
-        tick = requestAnimationFrame(frame)
       }
-      frame(start)
-    })
+      tick = requestAnimationFrame(frame)
+    }
+    frame(start)
   }
 
   function play(drum = false) {
@@ -277,6 +298,12 @@ function petPlayer() {
     }
     if (!renderer()) {
       fallback()
+      return
+    }
+    // Let a late video finish buffering for the next burst. Do not start
+    // the same reaction again several seconds after the user has stopped.
+    if (drum && readyDrum && !readyDrum.error && readyDrum.readyState < 3 && quickReady()) {
+      playSheet()
       return
     }
     const video = drum ? readyDrum || newClip('drum') : newClip('hero')
@@ -363,8 +390,18 @@ function petPlayer() {
     const current = sequence
     const fast = now - strikes < 195
     strikes = now
+    let tapped = false
+    if (!paused && quickReady() && (zone === 0 || zone === 3)) {
+      timer = setTimeout(() => {
+        if (current !== sequence || quiet()) return
+        tapped = true
+        drawCell(quick, 4, zone === 0 ? 0 : 1)
+        timer = setTimeout(finish, 185)
+      }, 90)
+    }
     const sprite = await loadKey(zone)
-    if (current !== sequence || !sprite) return
+    if (current !== sequence || tapped || !sprite) return
+    clearTimeout(timer)
     if (!base.complete || !base.naturalWidth) {
       try {
         await base.decode()
@@ -419,7 +456,11 @@ function petPlayer() {
       paused = isPaused
       demo = isDemo
       if (changed || quiet()) stop()
-      if (!quiet() && !demo && !playback) idle(700)
+      if (!quiet()) {
+        prepareQuick()
+        if (demo) primeDrum()
+        else if (!playback) idle(700)
+      }
     },
   }
 }
